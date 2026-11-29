@@ -119,8 +119,8 @@ MarchOpts MarchOpts::from(const Params& P, const Logger& log) {
     }
     if (o.orders.empty())
         o.orders.push_back({"seq", OrderSpec()});
-    o.strides = stride_list(P, std::any_of(o.orders.begin(), o.orders.end(),
-                                           [](const auto& on) { return on.second.k == Order::STRIDE; }));
+    o.strides = stride_list(
+        P, std::any_of(o.orders.begin(), o.orders.end(), [](const auto& on) { return on.second.k == Order::STRIDE; }));
     o.bursts = P.nums("burst", "1");
     if (o.bursts.empty())
         o.bursts.push_back(1);

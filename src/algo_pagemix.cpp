@@ -154,9 +154,8 @@ void algo_pagemix(Run& R, const Params& P) {
             PagePat sq = pp[s]; // sq / sg: the source page's pattern and its generator
             Gen sg = gen(sq);
             if (op <= 5) {
-                with_flush(fl, [&](auto FLc) {
-                    pm_check<decltype(FLc)::value>(R, tid, sa, sg, sq.inv, "pagemix-src", da);
-                });
+                with_flush(
+                    fl, [&](auto FLc) { pm_check<decltype(FLc)::value>(R, tid, sa, sg, sq.inv, "pagemix-src", da); });
                 pp[d] = sq;
                 R.add_done(8192);
             } else if (op == 6) {

@@ -183,9 +183,9 @@ struct RwstormOpts : IoOpts { // order = the writer's (random), verify_order = t
 };
 
 struct EvolveOpts : IoOpts { // order = generation writes (random), verify_order = default seq
-    bool cross = false; // verify the window of the next thread
-    u64 passes = 16;    // passes (>= 1)
-    u64 period = 8;     // longest update period of a line, in passes (>= 1)
+    bool cross = false;      // verify the window of the next thread
+    u64 passes = 16;         // passes (>= 1)
+    u64 period = 8;          // longest update period of a line, in passes (>= 1)
     static const std::set<std::string>& keys();
     static EvolveOpts from(const Params& P, const Logger& log);
 };
