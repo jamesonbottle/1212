@@ -1,9 +1,9 @@
 #pragma once
 // gui_dpi.h - DPI helpers of the GUI. Every size in the window goes through scale_px() with the DPI of the window
 // (per-monitor v2: it changes when the window is dragged to another monitor, see WM_DPICHANGED in gui_window.cpp).
-// The arithmetic is plain C++ (no Win32 types), so tools/unit_tests.cpp tests it on every platform; the one call that
-// asks Windows, window_dpi(), is defined in gui_dpi.cpp. Its parameter is spelled HWND__*, which is what HWND is, so
-// this header does not need <windows.h>.
+// The arithmetic is plain C++ (no Win32 types), so tests/gui_dpi_tests.cpp tests it on every platform; the one call
+// that asks Windows, window_dpi(), is defined in gui_dpi.cpp. Its parameter is spelled HWND__*, which is what HWND is,
+// so this header does not need <windows.h>.
 
 struct HWND__;
 

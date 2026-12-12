@@ -10,7 +10,7 @@
 // ORDER IS MEANING. The table is in creation order, and Windows makes creation order the z-order and the Tab-key order
 // of sibling controls (the first control created is the topmost and the first to get Tab). So the table runs in
 // reading order: the tab strip first, then each page top to bottom, left to right, a group box before its contents.
-// There is no z-order fix afterwards; tools/unit_tests.cpp checks that the order is the reading order.
+// There is no z-order fix afterwards; tests/gui_layout_tests.cpp checks that the order is the reading order.
 #include <algorithm>
 #include <cstddef>
 #include <vector>

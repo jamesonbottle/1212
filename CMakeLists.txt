@@ -160,7 +160,29 @@ target_link_libraries(ddr5test_cli PRIVATE ddr5engine)
 add_executable(ddr5test_cli_inject src/cli/main_cli.cpp)
 target_link_libraries(ddr5test_cli_inject PRIVATE ddr5engine_inject)
 
-add_executable(unit_tests tools/unit_tests.cpp)
+# One tests/<module>_tests.cpp per source module; tests/main.cpp calls their run_*_tests().
+set(UNIT_TEST_SOURCES
+  tests/main.cpp
+  tests/algo_opts_tests.cpp
+  tests/algo_tests.cpp
+  tests/coverage_tests.cpp
+  tests/cpu_check_tests.cpp
+  tests/cpu_set_tests.cpp
+  tests/flush_tests.cpp
+  tests/gen_tests.cpp
+  tests/gui_dpi_tests.cpp
+  tests/gui_layout_tests.cpp
+  tests/gui_model_tests.cpp
+  tests/line_diff_tests.cpp
+  tests/order_tests.cpp
+  tests/platform_tests.cpp
+  tests/run_tests.cpp
+  tests/seed_tests.cpp
+  tests/sizing_tests.cpp
+  tests/start_guard_tests.cpp
+  tests/stop_gate_tests.cpp
+  tests/suite_tests.cpp)
+add_executable(unit_tests ${UNIT_TEST_SOURCES})
 target_link_libraries(unit_tests PRIVATE ddr5engine)
 
 set(EXES ddr5test_cli ddr5test_cli_inject unit_tests)
