@@ -1,30 +1,28 @@
 # ddr5ramtest
 
-A DDR5 memory tester that runs inside the operating system. It fills a large region of RAM with test data, reads it
-back and reports every mismatching 64-byte line together with the failing DQ lanes and bits. One engine drives a
-console program (`ddr5test_cli`, Linux and Windows) and a Windows GUI (`ddr5ramtest.exe`).
+In-OS DDR5 memory tester. Fills a large RAM region with test data, reads it back, reports every mismatching 64-byte line
+with the failing DQ lanes and bits. One engine drives a console program (`ddr5test_cli`, Linux and Windows) and a Windows
+GUI (`ddr5ramtest.exe`).
 
-## What it does
+## Features
 
-- Runs a built-in suite of 28 tests (`ddr5test_cli --list`; `Q` marks the `--quick` set):
-  - data patterns: solid, checkerboards, walking bits, stressapptest-style patterns, per-DQ-lane styles (SSO,
-    crosstalk, pulse, skew, PRBS), hash and address-in-address data;
-  - access orders: sequential, reverse, random, bit-reversed, Gray, butterfly and power-of-2 strides, toggling every
-    bank, bank group and row bit;
-  - march tests (MATS+, March C-, PMOVI and others), bus-turnaround and write/read adjacency timing, non-temporal and
-    SSE2 accesses, idle gaps between write and verify, and disturb traffic on a neighbouring window;
-  - pointer chasing, bulk copy engines, evolving data, page shuffle, read/write storms and cache coherency.
-- Flushes each line (`CLFLUSHOPT`, or `CLFLUSH`) after access so reads come from DRAM; `--cache` and `--flush`
-  change this.
-- Uses all logical CPUs and, by default, 90 % of free memory, locked into RAM.
-- Prints a random seed for every run; `--seed` with the same `-mb` and `-t` repeats it.
-- Logs each bad line with its address, expected and actual data, failing DQ lanes and bits, and whether a re-read
-  returned the same wrong data.
+- Built-in suite of 28 tests (`ddr5test_cli --list`; `Q` = `--quick` set):
+  - data patterns: solid, checkerboards, walking bits, stressapptest-style, per-DQ-lane (SSO, crosstalk, pulse, skew,
+    PRBS), hash, address-in-address;
+  - access orders: sequential, reverse, random, bit-reversed, Gray, butterfly, power-of-2 strides toggling every bank,
+    bank group and row bit;
+  - march tests (MATS+, March C-, PMOVI, others); bus-turnaround and write/read adjacency timing; non-temporal and SSE2
+    accesses; idle gaps between write and verify; disturb traffic on a neighbouring window;
+  - pointer chase, bulk copy engines, evolving data, page shuffle, read/write storms, cache coherency.
+- Flushes each line after access (`CLFLUSHOPT`, else `CLFLUSH`) so reads hit DRAM; `--cache`, `--flush` change this.
+- All logical CPUs; default 90 % of free memory, locked into RAM.
+- Random seed per run; `--seed` with the same `-mb` and `-t` repeats it.
+- Per bad line: address, expected and actual data, failing DQ lanes and bits, whether a re-read returned the same wrong
+  data.
 
 ## Requirements
 
-- x86-64 CPU with AVX2.
-- Linux: Clang (C++20) and CMake 3.20+. Windows: Visual Studio 2022 (MSVC) and CMake.
+x86-64 with AVX2. Linux: Clang (C++20), CMake 3.20+. Windows: Visual Studio 2022 (MSVC), CMake.
 
 ## Build
 
@@ -35,125 +33,126 @@ cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build/cmake --target ddr5test_cli unit_tests -j
 ```
 
-Executables go to `build/` (change with `-DDDR5_OUTPUT_DIR=...`).
+Output goes to `build/` (`-DDDR5_OUTPUT_DIR=...` changes it).
 
-Windows (from an "x64 Native Tools Command Prompt for VS"):
+Windows (x64 Native Tools Command Prompt for VS):
 
 ```bat
 build.bat
 ```
 
-This builds `build\ddr5ramtest.exe` (GUI), `build\ddr5test_cli.exe` and `build\unit_tests.exe`. Set
-`DDR5_WARNINGS_AS_ERRORS=ON` first to build with `/WX`.
+Builds `build\ddr5ramtest.exe` (GUI), `build\ddr5test_cli.exe`, `build\unit_tests.exe`. `DDR5_WARNINGS_AS_ERRORS=ON`
+adds `/WX`.
 
-CMake options: `DDR5_SANITIZE` (`thread` or `address,undefined`), `DDR5_CHECK_SYNC=ON` (check that all workers make
-the same number of barrier calls), `DDR5_VERSION` (override the version text).
+CMake options: `DDR5_SANITIZE` (`thread` or `address,undefined`), `DDR5_CHECK_SYNC=ON` (all workers must make the same
+number of barrier calls), `DDR5_VERSION` (version text).
 
 ## Run
 
 ```sh
 ./build/ddr5test_cli                      # all tests, one loop
-./build/ddr5test_cli --quick -mb 4096     # the quick set on a 4 GiB region
-./build/ddr5test_cli --coverage 100       # run until every page has been verified
+./build/ddr5test_cli --quick -mb 4096     # quick set, 4 GiB region
+./build/ddr5test_cli --coverage 100       # until every page is verified
 ./build/ddr5test_cli --minutes 30 -l 0    # loop for 30 minutes
-./build/ddr5test_cli -f "Page shuffle"    # only tests whose name contains the filter
+./build/ddr5test_cli -f "Page shuffle"    # tests whose name contains the filter
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `-mb MB` | Region size; `0` or omitted = 90 % of free memory. |
-| `-t N` | Worker threads; default is every logical CPU. |
-| `-l N` | Loops over the suite (`0` = until another limit stops it). |
-| `-f TEXT` | Run only tests whose name contains `TEXT`. |
-| `--quick` | The quick subset. |
-| `--coverage PCT` | Stop when `PCT` percent of the pages have been verified. |
-| `--minutes N`, `--test-seconds N` | Time limit for the run, time budget per test. |
-| `--seed N` | Repeat a run with a given seed. |
-| `--stop-on-error` / `--keep-going` | Stop at the first error, or carry on (CLI default). |
-| `--allow-unlocked` | Continue when the memory cannot be locked. |
-| `--no-large-pages` | Do not ask for large pages. |
+| `-t N` | Worker threads; default every logical CPU. |
+| `-l N` | Suite loops (`0` = until another limit stops it). |
+| `-f TEXT` | Only tests whose name contains `TEXT`. |
+| `--quick` | Quick subset. |
+| `--coverage PCT` | Stop when `PCT` percent of pages are verified. |
+| `--minutes N`, `--test-seconds N` | Run time limit, per-test time budget. |
+| `--seed N` | Repeat a run. |
+| `--stop-on-error` / `--keep-going` | Stop at the first error / carry on (CLI default). |
+| `--allow-unlocked` | Continue when memory cannot be locked. |
+| `--no-large-pages` | Do not request large pages. |
 | `--log FILE` | Log file (default `ddr5test.log`). |
-| `--max-log N` | Error blocks written to the console and log (default 200, `0` = unlimited). Later errors are only counted; a note says so once. |
+| `--max-log N` | Error blocks written to console and log (default 200, `0` = unlimited). Later errors are only counted; a note says so once. |
 
-`ddr5test_cli --help` lists every option.
+`ddr5test_cli --help` lists all options.
 
 ### Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Finished, no errors (including a `--coverage` or `--minutes` limit you set). |
+| 0 | Finished, no errors (also when a `--coverage` or `--minutes` limit ended the run). |
 | 1 | Memory errors found. |
-| 2 | Could not start: bad option, unopenable log file, not enough memory, or memory that cannot be locked. |
+| 2 | Could not start: bad option, unopenable log file, not enough memory, memory not lockable. |
 | 3 | Internal error. |
-| 4 | Stopped early (Ctrl-C, or Stop in the GUI) with no errors so far; the summary says `INCOMPLETE`. |
+| 4 | Stopped early (Ctrl-C, GUI Stop) with no errors so far; summary says `INCOMPLETE`. |
 
-The first Ctrl-C ends the current step and prints the summary; a second one exits at once.
+First Ctrl-C ends the current step and prints the summary; the second exits at once.
 
 ### Coverage
 
-Coverage is the share of the region's virtual 4 KiB pages whose 64 lines were all verified at least once. The summary
-prints it with the number of verified passes (`total verified passes`).
+Share of the region's virtual 4 KiB pages whose 64 lines were all verified at least once. The summary prints it with the
+number of verified passes (`total verified passes`).
 
 ### Memory locking
 
-The region is locked into RAM (`mlock` on Linux, `VirtualLock` on Windows) so that every read and write reaches
-memory. On Linux the tool raises `RLIMIT_MEMLOCK` to the region size, up to the hard limit; raise the hard limit
-(for example in `/etc/security/limits.conf`, or run with `CAP_IPC_LOCK`/`CAP_SYS_RESOURCE`) or lower `-mb` if needed.
-If locking fails the run exits with code 2; `--allow-unlocked` continues anyway and the header shows
-`memory NOT locked`. A normal run's header shows `memory locked`.
+The region is locked (`mlock` on Linux, `VirtualLock` on Windows) so every access reaches memory. Linux: `RLIMIT_MEMLOCK`
+is raised to the region size up to the hard limit; raise the hard limit (e.g. `/etc/security/limits.conf`,
+`CAP_IPC_LOCK`/`CAP_SYS_RESOURCE`) or lower `-mb`. Locking failure: exit 2; `--allow-unlocked` continues, header shows
+`memory NOT locked`. Normal header: `memory locked`.
 
 ### Output
 
-The console shows a header (version, seed, thread count, size, lock state), one line per test and a summary. The log
-file records up to 200 `ERROR` lines per run; after that only the counters grow.
+Console: header (version, seed, threads, size, lock state), one line per test, summary. Log: up to 200 `ERROR` lines per
+run, then only counters grow.
 
 ## Read/write storm tests
 
-The four "Read/write storm" tests run a writer and a reader on the same memory at once. The writer rewrites a chunk
-with the data it already holds and the reader verifies that chunk, so any mismatch is a real error whether the read
-lands before or after a rewrite. The loads and stores are plain and unsynchronised on purpose, to produce concurrent
-traffic on the same rows. ThreadSanitizer flags them, so `tools/selftest.sh` skips these tests under `SAN=thread`.
+The four "Read/write storm" tests run a writer and a reader on the same memory. The writer rewrites a chunk with the data
+it already holds; the reader verifies that chunk, so any mismatch is a real error whether the read lands before or after
+a rewrite. Loads and stores are plain and unsynchronised on purpose, to create concurrent traffic on the same rows.
+ThreadSanitizer flags them; `tools/selftest.sh` skips them under `SAN=thread`.
 
 ## Tests
 
 ```sh
-cmake --build build/cmake --target unit_tests && build/unit_tests   # unit tests
-bash tools/selftest.sh                                              # Linux: full self-test
-SAN=address,undefined bash tools/selftest.sh                        # the same under ASan + UBSan
-SAN=thread bash tools/selftest.sh                                   # the same under TSan
-ctest --output-on-failure                                           # from the build directory
+tools/check.sh                       # format + build + unit tests; one line on success
+bash tools/selftest.sh               # Linux self-test; prints FAIL lines and one final line (VERBOSE=1: every check)
+SAN=address,undefined bash tools/selftest.sh
+SAN=thread bash tools/selftest.sh
+ctest --output-on-failure            # from the build directory
+tools/ci_failures.sh [RUN_ID]        # failing lines of a CI run (default: latest of this branch; needs gh)
 ```
 
-`tools/selftest.sh` builds the tester and runs the unit tests, a clean run of every test group, option checks, seed
-reproduction, log-file and CPU-restriction behaviour, memory-lock refusal, **fault injection** (the
-`ddr5test_cli_inject` build plants known faults and the self-test checks that each one is found), a coverage audit and
-a SIGINT stop check in every test. Set `CXX` to choose the compiler (default `clang++`).
+`tools/selftest.sh` builds the tester and runs: unit tests, a clean run of every test group, option checks, seed
+reproduction, log-file and CPU-restriction behaviour, memory-lock refusal, fault injection (`ddr5test_cli_inject` plants
+known faults; each must be found), coverage audit, SIGINT stop in every test. `CXX` selects the compiler (default
+`clang++`). Unit tests: `tests/`, one `<module>_tests.cpp` per source module.
 
 ## Formatting and static analysis
 
 ```sh
-bash tools/format.sh           # format with clang-format (config: .clang-format)
-bash tools/format.sh --check   # fail if any file is not formatted
-clang-tidy -p build/cmake src/*.cpp   # config: .clang-tidy
+bash tools/format.sh [--check]   # clang-format (config: .clang-format); --check is silent when clean
+clang-tidy -p build/cmake FILES  # config: .clang-tidy; the file list is in .github/workflows/ci.yml
 ```
 
-CI (`.github/workflows/ci.yml`) runs the format check, clang-tidy, the Linux (Clang) and Windows (MSVC) builds with
-unit tests, and the self-test on every push and pull request.
+CI uses clang-format 18; `tools/format.sh` prefers `clang-format-18`. CI (`.github/workflows/ci.yml`), every push and pull
+request: format check, clang-tidy (report only), Linux (Clang) and Windows (MSVC) builds with unit tests, self-test.
 
 ## Extra algorithms
 
 `src/engine/suite_data.cpp` defines the built-in suite. Two further algorithms can be added to it: `hammer` (n-sided row
-hammer, keys `rowstride`, `aggressors`, `acts`, `rounds`) and `probe` (row-hit versus row-conflict latency by address
-distance, informational; keys `samples`, `stride`). Edit the suite, rebuild and run `unit_tests` (`test_extra_algos`
-covers both).
+hammer; keys `rowstride`, `aggressors`, `acts`, `rounds`) and `probe` (row-hit vs row-conflict latency by address
+distance, informational; keys `samples`, `stride`). Edit the suite, rebuild, run `unit_tests` (`test_extra_algos` covers
+both).
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Engine (`algo_*.cpp`, `run.h`, `suite*.cpp`, `platform_*.cpp`) and front-ends: the CLI (`main_cli.cpp`) and the Windows GUI (`gui_main.cpp` entry point, `gui_window.*` window, `gui_run.*` run control and log, `gui_model.h` rules, `gui_text.*` strings, `gui_dpi.*` DPI). |
-| `tools/unit_tests.cpp` | Unit tests. |
-| `tools/selftest.sh`, `tools/inject_checks.sh` | Linux self-test and fault-injection checks. |
-| `tools/format.sh` | clang-format wrapper. |
+| `src/engine/` | Test engine: run loop, suite (`suite_data.cpp` = suite table), data generators, address orders, coverage, platform layer, fault-injection hooks. |
+| `src/algos/` | `algo.{h,cpp}` registry; one `algo_<name>.{h,cpp}` per algorithm. |
+| `src/gui/` | Windows GUI and its platform-independent logic. |
+| `src/cli/` | Console front-end. |
+| `tests/` | Unit tests, one file per source module. |
+| `tools/` | `check.sh`, `selftest.sh`, `inject_checks.sh`, `report.sh`, `format.sh`, `ci_failures.sh`, `flush_order_bench.cpp`. |
+| `docs/history/` | `FIXES.md` (review findings), `GUI_REWRITE.md` (GUI plan). |
 | `build.bat` | Windows build. |
-| `FIXES.md` | Open review findings. |
