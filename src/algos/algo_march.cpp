@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
-#include "algos/algo.h"
+#include "algos/algo_march.h"
 #include "engine/gen.h"
 #include "engine/inject.h"
 #include "engine/lineio.h"

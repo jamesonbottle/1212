@@ -1,5 +1,5 @@
 // algo_rwstorm.cpp - concurrent read + write traffic on the same memory.
-#include "algos/algo.h"
+#include "algos/algo_rwstorm.h"
 #include "engine/gen.h"
 #include "engine/inject.h"
 #include "engine/lineio.h"

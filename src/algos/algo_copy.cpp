@@ -1,5 +1,5 @@
 // algo_copy.cpp - bulk copy engines (memcpy, rep movsb, non-temporal copy).
-#include "algos/algo.h"
+#include "algos/algo_copy.h"
 #include "engine/flush.h"
 #include "engine/gen.h"
 #include "engine/inject.h"

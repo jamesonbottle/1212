@@ -1,5 +1,5 @@
 // algo_pagemix.cpp - stressapptest-style page shuffle.
-#include "algos/algo.h"
+#include "algos/algo_pagemix.h"
 #include "engine/gen.h"
 #include "engine/inject.h"
 #include "engine/lineio.h"

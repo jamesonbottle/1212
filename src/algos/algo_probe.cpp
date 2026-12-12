@@ -1,5 +1,5 @@
 // algo_probe.cpp - row-hit vs row-conflict latency by address distance (informational, not pass/fail).
-#include "algos/algo.h"
+#include "algos/algo_probe.h"
 #include "engine/gen.h"
 #include "engine/lineio.h"
 #include <algorithm>

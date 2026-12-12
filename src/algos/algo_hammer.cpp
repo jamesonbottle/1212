@@ -1,5 +1,5 @@
 // algo_hammer.cpp - n-sided row hammer / activation-rate stress.
-#include "algos/algo.h"
+#include "algos/algo_hammer.h"
 #include "engine/gen.h"
 #include "engine/lineio.h"
 

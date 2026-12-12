@@ -18,6 +18,16 @@
 #include <stdexcept>
 #include <system_error>
 #include "algos/algo.h"
+#include "algos/algo_fill.h"
+#include "algos/algo_march.h"
+#include "algos/algo_hammer.h"
+#include "algos/algo_copy.h"
+#include "algos/algo_chase.h"
+#include "algos/algo_rwstorm.h"
+#include "algos/algo_evolve.h"
+#include "algos/algo_probe.h"
+#include "algos/algo_pagemix.h"
+#include "algos/algo_coherency.h"
 #include "engine/cpu_check.h"
 #include "engine/coverage.h"
 #include "engine/cpu_set.h"

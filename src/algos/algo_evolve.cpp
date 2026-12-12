@@ -1,5 +1,5 @@
 // algo_evolve.cpp - data that changes from pass to pass (lost-write detector).
-#include "algos/algo.h"
+#include "algos/algo_evolve.h"
 #include "engine/gen.h"
 #include "engine/inject.h"
 #include "engine/lineio.h"

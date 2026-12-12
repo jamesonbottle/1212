@@ -1,5 +1,5 @@
 // algo_coherency.cpp - stressapptest-style cache-coherency check (tests cores/fabric, not DRAM cells).
-#include "algos/algo.h"
+#include "algos/algo_coherency.h"
 #include "engine/gen.h"
 #include "engine/inject.h"
 #include "engine/lineio.h"

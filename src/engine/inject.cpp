@@ -5,7 +5,7 @@
 #error "inject.cpp belongs only in the fault-injection engine (ddr5engine_inject, -DDDR5TEST_INJECT)"
 #endif
 
-#include "algos/algo.h"
+#include "algos/algo_evolve.h"
 #include "engine/lineio.h"
 #include "engine/run.h"
 #include <atomic>

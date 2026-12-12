@@ -1,5 +1,5 @@
 // algo_chase.cpp - random pointer chase, K independent chains.
-#include "algos/algo.h"
+#include "algos/algo_chase.h"
 #include "engine/gen.h"
 #include "engine/inject.h"
 #include "engine/lineio.h"
