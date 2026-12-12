@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Reproducible self-test of the engine on Linux (needs clang++ and an AVX2 CPU).
+# Quiet: prints FAIL lines and one final line. VERBOSE=1 prints every section and check.
+# Environment: CXX, OUT (work dir), SAN (thread | address,undefined), TMO, STOPWAIT.
 set -u
 cd "$(dirname "$0")/.."
 CXX=${CXX:-clang++}
@@ -14,16 +16,13 @@ case "$SAN" in
   *address*) export ASAN_OPTIONS="${ASAN_OPTIONS:-} detect_leaks=1 abort_on_error=0 exitcode=66"
              export UBSAN_OPTIONS="${UBSAN_OPTIONS:-} print_stacktrace=1 halt_on_error=1" ;;
 esac
-fail=0
-ok()   { printf '  PASS  %s\n' "$1"; }
-bad()  { printf '  FAIL  %s\n' "$1"; fail=1; }
-check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
+. tools/report.sh
 
-echo "== build ($CXX, CMake) -> $OUT"
+sec "build ($CXX, CMake) -> $OUT"
 # unit_tests, ddr5test_cli (normal engine) and ddr5test_cli_inject
 cmake -S . -B "$OUT/cmake" -DCMAKE_CXX_COMPILER="$CXX" -DDDR5_OUTPUT_DIR="$OUT" -DDDR5_SANITIZE="$SAN" -DDDR5_CHECK_SYNC=ON > "$OUT/cmake.log" 2>&1 || { cat "$OUT/cmake.log"; exit 2; }
-cmake --build "$OUT/cmake" --target unit_tests ddr5test_cli ddr5test_cli_inject -j "$(nproc 2>/dev/null || echo 2)" > "$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; exit 2; }
-grep -E "error|warning" "$OUT/build.log" && fail=1
+cmake --build "$OUT/cmake" --target unit_tests ddr5test_cli ddr5test_cli_inject -j "$(nproc 2>/dev/null || echo 2)" > "$OUT/build.log" 2>&1 || { grep -E "error|FAILED" "$OUT/build.log" | head -40; echo "build failed (full log: $OUT/build.log)"; exit 2; }
+if grep -qE "error|warning" "$OUT/build.log"; then grep -E "error|warning" "$OUT/build.log" | head -40; bad "the build reports errors or warnings"; fi
 mv -f "$OUT/ddr5test_cli" "$OUT/cli_raw"; mv -f "$OUT/ddr5test_cli_inject" "$OUT/cli_inject_raw"
 # A run whose memory cannot be locked is refused unless --allow-unlocked is given (section 2g tests that on cli_raw).
 # The other checks are about the engine, not the memlock limit of the machine, so "cli" / "cli_inject" add the option.
@@ -32,21 +31,21 @@ for b in cli cli_inject; do
   printf '#!/bin/sh\nexec "%s/%s_raw" --allow-unlocked "$@"\n' "$OUT" "$b" > "$OUT/$b"; chmod +x "$OUT/$b"
 done
 
-echo "== 1. unit tests"
-check "orders, windows, generators, built-in suite" 'timeout $TMO "$OUT/unit_tests" > "$OUT/unit.out" 2>&1 || { cat "$OUT/unit.out"; false; }'
+sec "1. unit tests"
+check "orders, windows, generators, built-in suite" 'timeout $TMO "$OUT/unit_tests" > "$OUT/unit.out" 2>&1 || { grep -E "^FAIL|FAILED" "$OUT/unit.out" | head -40 | grep . || tail -20 "$OUT/unit.out"; false; }'
 
-echo "== 2. clean runs: must report no errors"
+sec "2. clean runs: must report no errors"
 n=0
 for f in "Address-in-address" "Solid and checker" "Stressapptest-style patterns" "Classic marches" "Bus turnaround" "Write/read adjacency" "Normal cached traffic" \
          "Cross-core verify" "Pointer chase" "Bulk copy" "Read/write storm, hash data" "Read/write storm, random on both" "Evolving data" "Cache coherency" "Page shuffle"; do
   n=$((n + 1)); log="$OUT/clean$n.log"; rm -f "$log"
   # TSan exclusion, on purpose and not a suppression
-  if [ "$SAN" = thread ] && [ "${f#Read/write storm}" != "$f" ]; then echo "  SKIP  clean: $f (races by design, see the comment above)"; continue; fi
+  if [ "$SAN" = thread ] && [ "${f#Read/write storm}" != "$f" ]; then skip "clean: $f (races by design, see the comment above)"; continue; fi
   # every run uses a fresh random seed, so a failure here must say which one to repeat with --seed
   check "clean: $f" 'timeout $TMO "$OUT/cli" $RUN -f "$f" --log "$log" > "$OUT/clean$n.out" 2>&1; rc=$?; [ $rc -eq 0 ] && ! grep -q "^ERROR" "$log" 2>/dev/null || { grep "run seed" "$OUT/clean$n.out"; tail -5 "$OUT/clean$n.out"; false; }'
 done
 
-echo "== 2b. option checking and coverage counter"
+sec "2b. option checking and coverage counter"
 for bad in "-mb abc" "-t abc" "-l x" "--minutes abc" "--coverage -5" "--coverage 101" "--coverage 281474976710656" "--max-log abc" "--max-log -1" "--max-log" "--cache bogus" "--flush bogus" "--rng bogus" "-mb" "--seed abc" "--seed -1" "--seed +5" "--seed 0x" "--seed 0xZZ" "--seed 18446744073709551616" "--seed"; do
   check "bad option rejected with exit 2: $bad" 'timeout $TMO "$OUT/cli" $bad --list > /dev/null 2>&1; [ $? -eq 2 ]'
 done
@@ -69,7 +68,7 @@ check "--coverage 100 stops only when every page was verified (map at 100.0%, re
 timeout $TMO "$OUT/cli" -mb 1024 -t 2 --no-large-pages -f "Idle gaps" --coverage 50 --log "$OUT/cov50.log" > "$OUT/cov50.out" 2>&1; cov50_rc=$?
 check "--coverage 50 stops at about half: not before 50% of the pages, not after the whole region (exit 0)" 'p=$(covpct "$OUT/cov50.out"); [ $cov50_rc -eq 0 ] && [ -n "$p" ] && awk -v p="$p" "BEGIN{exit !(p >= 50 && p < 100)}" && grep -q "coverage target reached" "$OUT/cov50.out" || { echo "    rc=$cov50_rc"; grep "coverage\|passes" "$OUT/cov50.out"; false; }'
 
-echo "== 2c. run seed: printed, logged, accepted back, and it reproduces the run"
+sec "2c. run seed: printed, logged, accepted back, and it reproduces the run"
 rs() { grep -o "run seed: 0x[0-9A-F]*" "$1" | head -1 | sed 's/run seed: //'; }   # the seed a run printed
 S1="$OUT/seed1"; S2="$OUT/seed2"; rm -f "$S1".* "$S2".*
 timeout $TMO "$OUT/cli" -mb 2 -t 1 --no-large-pages -f "Bulk copy" --log "$S1.log" > "$S1.out" 2>&1
@@ -93,13 +92,13 @@ check "every ERROR line carries the region offset, one per error" '[ -s "$OUT/re
 check "region offsets are line-aligned and inside the 64 MiB test region" '(while read -r o; do v=$((${o#off=})); [ $((v % 64)) -eq 0 ] && [ $v -lt $((64 * 1024 * 1024)) ] || exit 1; done < "$OUT/repA.off")'
 check "same seed -> identical region offsets (virtual addresses differ, offsets do not)" '[ -s "$OUT/repA.off" ] && cmp -s "$OUT/repA.off" "$OUT/repB.off"'
 
-echo "== 2d. log file that cannot be opened"
+sec "2d. log file that cannot be opened"
 timeout $TMO "$OUT/cli" $RUN -f "Bulk copy" --log /nonexistent/dir/x.log > "$OUT/logbad.out" 2>&1; rc=$?
 check "explicit --log that cannot be opened: exit 2 with the path and reason, before any test runs" '[ $rc -eq 2 ] && grep -q "cannot open log file '"'"'/nonexistent/dir/x.log'"'"'" "$OUT/logbad.out" && ! grep -q "\[loop" "$OUT/logbad.out" || { cat "$OUT/logbad.out"; false; }'
 mkdir -p "$OUT/rodir"; ( cd "$OUT/rodir" && mkdir ddr5test.log && timeout $TMO "$OUT/cli" $RUN -f "Bulk copy" > "$OUT/logdef.out" 2>&1; echo $? > "$OUT/logdef.rc" )   # a directory named like the default log: fopen fails even as root
 check "default log name that cannot be opened: warns and still exits 0 on a clean run" '[ "$(cat "$OUT/logdef.rc")" = "0" ] && grep -q "cannot open log file '"'"'ddr5test.log'"'"'" "$OUT/logdef.out" && grep -q "continuing without it" "$OUT/logdef.out" || { cat "$OUT/logdef.out"; false; }'
 
-echo "== 2e. CPU restriction: thread count and pinning follow taskset, not the machine's CPU count"
+sec "2e. CPU restriction: thread count and pinning follow taskset, not the machine's CPU count"
 # the CPUs this script may use, one number per line
 allowed=$(taskset -pc $$ 2>/dev/null | sed 's/.*: //' | awk -F, '{for (i = 1; i <= NF; i++) { n = split($i, r, "-"); if (n == 2) for (j = r[1]; j <= r[2]; j++) print j; else print $i } }')
 # start the tester on CPUs $1 and $2 with two workers
@@ -124,18 +123,18 @@ if [ "$(echo "$allowed" | grep -c .)" -ge 2 ]; then
   top1=$(echo "$allowed" | tail -2 | head -1); top2=$(echo "$allowed" | tail -1)
   check "workers are pinned one per allowed CPU ($top1 and $top2)" 'workers_pinned $top1 $top2 || { echo "    thread CPU lists never showed one worker each on $top1 and $top2"; head -3 "$OUT/pin.out"; false; }'
 else
-  echo "  SKIP  taskset not available, or fewer than 2 usable CPUs"
+  skip "taskset not available, or fewer than 2 usable CPUs"
 fi
 
-echo "== 2f. allocation refused by the OS: retried at smaller sizes, or a clear failure"
+sec "2f. allocation refused by the OS: retried at smaller sizes, or a clear failure"
 # An address-space limit (ulimit -v) makes mmap refuse a big region
 avail_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null); avail_kb=${avail_kb:-0}
 if [ -n "$SAN" ]; then
-  echo "  SKIP  allocation retry (sanitizer builds cannot run under an address-space limit)"
+  skip "allocation retry (sanitizer builds cannot run under an address-space limit)"
 elif [ "$avail_kb" -lt 3145728 ]; then
-  echo "  SKIP  allocation retry (needs 3 GiB of available memory, have $((avail_kb / 1024)) MiB)"
+  skip "allocation retry (needs 3 GiB of available memory, have $((avail_kb / 1024)) MiB)"
 elif ! ( ulimit -v 262144 && "$OUT/cli" --list > /dev/null 2>&1 ); then
-  echo "  SKIP  allocation retry (the tester cannot start under a 256 MiB address-space limit here)"
+  skip "allocation retry (the tester cannot start under a 256 MiB address-space limit here)"
 else
   log="$OUT/c3a.log"; rm -f "$log"
   ( ulimit -v 786432; timeout $TMO "$OUT/cli" -mb 1024 -t 2 --no-large-pages --test-seconds 2 -f "Solid and checker" --log "$log" > "$OUT/c3a.out" 2>&1 ); rc=$?
@@ -146,15 +145,15 @@ else
   check "refused at every size (down to 20%): says so, exit 2, no test started" '[ $rc -eq 2 ] && grep -q "^allocation failed at every size from 2048 MB down to [0-9]* MB (9 attempts)" "$OUT/c3b.out" && ! grep -q "\[loop" "$OUT/c3b.out" || { echo "    rc=$rc"; tail -4 "$OUT/c3b.out"; false; }'
 fi
 
-echo "== 2g. memory that cannot be locked: refused (exit 2) unless --allow-unlocked"
+sec "2g. memory that cannot be locked: refused (exit 2) unless --allow-unlocked"
 # A 64 KB RLIMIT_MEMLOCK cannot be raised by the tester when it is the hard limit. Root / CAP_IPC_LOCK ignore the limit,
 # so there the situation cannot be made and the checks are skipped.
 ML="-mb 64 -t 2 --no-large-pages --quick --test-seconds 1 -f Bulk\ copy"
 log="$OUT/ml_probe.log"; rm -f "$log"
 if ! ( ulimit -l 64 2>/dev/null && eval "timeout $TMO \"$OUT/cli_raw\" $ML --allow-unlocked --log \"$log\"" > "$OUT/ml_probe.out" 2>&1 ); then
-  echo "  SKIP  unlockable memory (cannot lower RLIMIT_MEMLOCK here, or the probe run failed)"
+  skip "unlockable memory (cannot lower RLIMIT_MEMLOCK here, or the probe run failed)"
 elif grep -q "^memory locked" "$OUT/ml_probe.out"; then
-  echo "  SKIP  unlockable memory (this process ignores RLIMIT_MEMLOCK: root or CAP_IPC_LOCK)"
+  skip "unlockable memory (this process ignores RLIMIT_MEMLOCK: root or CAP_IPC_LOCK)"
 else
   log="$OUT/ml_refused.log"; rm -f "$log"
   ( ulimit -l 64; eval "timeout $TMO \"$OUT/cli_raw\" $ML --log \"$log\"" > "$OUT/ml_refused.out" 2>&1 ); rc=$?
@@ -164,12 +163,12 @@ else
   check "memory not lockable, --allow-unlocked: the run goes on and the header says NOT locked" '[ $rc -eq 0 ] && grep -q "^memory NOT locked" "$OUT/ml_allowed.out" && grep -q "^finished in" "$OUT/ml_allowed.out" || { echo "    rc=$rc"; head -8 "$OUT/ml_allowed.out"; false; }'
 fi
 
-echo "== 3. fault injection: planted faults must be found"
+sec "3. fault injection: planted faults must be found"
 . tools/inject_checks.sh   # the portable checks (fill, page shuffle, coherency, evolve, march, chase, copy, rwstorm, stop-on-error); the same file runs on the Windows runner
 inject_checks_portable "$OUT/cli_inject" "$OUT"
 check "fill: no log-write warning when the log is healthy" '! grep -q "cannot write to the log file" "$OUT/inj_fill.out"'
 
-echo "== 3b. coverage audit (E2f): the page map must never claim more than the engine really compared"
+sec "3b. coverage audit (E2f): the page map must never claim more than the engine really compared"
 # The fault-injection build records every 64-byte line that IO::verify / the chase compares (src/engine/inject.cpp,
 # independent of CoverageMap) and prints one "audit:" line after the coverage line. marked_not_compared must always
 # be 0 (map = subset of the audit); compared_not_marked may be above 0 only where a stop cut a job short.
@@ -181,7 +180,7 @@ audit_show() { grep -E "^total coverage|^audit" "$1" | cut -c1-200; }
 n=0
 for f in "Solid and checker" "Cross-core verify" "Classic marches" "Evolving data" "Read/write storm, hash data" "Bulk copy" "Page shuffle" "Pointer chase" "Idle gaps"; do
   n=$((n + 1)); aout="$OUT/aud_full$n.out"
-  if [ "$SAN" = thread ] && [ "${f#Read/write storm}" != "$f" ]; then echo "  SKIP  audit, full run: $f (races by design, see the comment above)"; continue; fi
+  if [ "$SAN" = thread ] && [ "${f#Read/write storm}" != "$f" ]; then skip "audit, full run: $f (races by design, see the comment above)"; continue; fi
   timeout $TMO "$OUT/cli_inject" $RUN -f "$f" --log "$OUT/aud_full$n.log" > "$aout" 2>&1
   check "audit, full run: $f: map = audit = every page of the region (100%)" 'audit_ok "$aout" && p=$(audit_f "$aout" pages) && [ "$p" -gt 0 ] && [ "$(audit_f "$aout" marked)" = "$p" ] && [ "$(audit_f "$aout" compared)" = "$p" ] && [ "$(audit_f "$aout" compared_not_marked)" = "0" ] || { audit_show "$aout"; false; }'
 done
@@ -200,7 +199,7 @@ eval "DDR5TEST_SKIP_WINDOW=2 timeout $TMO \"$OUT/cli_inject\" $CV --log \"$OUT/a
 check "audit, control: marking a window that was never compared is caught (map says 100%, audit sees half; first bad page 0)" 'p=$(audit_f "$OUT/aud_lie.out" pages) && [ -n "$p" ] && [ "$(audit_f "$OUT/aud_lie.out" marked)" = "$p" ] && [ "$(audit_f "$OUT/aud_lie.out" marked_not_compared)" = "$((p / 2))" ] && [ "$(audit_f "$OUT/aud_lie.out" first_marked_not_compared)" = "0" ] || { audit_show "$OUT/aud_lie.out"; false; }'
 # a stop raised in the middle of the verify (hook: after 300000 compared lines): never a superset, whatever the algo
 for f in "Idle gaps" "Classic marches" "Evolving data" "Bulk copy" "Page shuffle" "Pointer chase" "Read/write storm, hash data"; do
-  if [ "$SAN" = thread ] && [ "${f#Read/write storm}" != "$f" ]; then echo "  SKIP  audit, stop mid-verify: $f (races by design, see the comment above)"; continue; fi
+  if [ "$SAN" = thread ] && [ "${f#Read/write storm}" != "$f" ]; then skip "audit, stop mid-verify: $f (races by design, see the comment above)"; continue; fi
   DDR5TEST_STOP_AFTER_COMPARES=300000 timeout $TMO "$OUT/cli_inject" $RUN -f "$f" --log "$OUT/aud_stp.log" > "$OUT/aud_stp.out" 2>&1
   check "audit, stop in the middle of a verify: $f: map is a subset of the audit and short of the whole region" 'audit_ok "$OUT/aud_stp.out" && [ "$(audit_f "$OUT/aud_stp.out" marked)" -lt "$(audit_f "$OUT/aud_stp.out" pages)" ] || { audit_show "$OUT/aud_stp.out"; false; }'
 done
@@ -208,7 +207,7 @@ DDR5TEST_STOP_AFTER_COMPARES=300000 timeout $TMO "$OUT/cli_inject" $RUN -f "Idle
 check "audit, stop in the middle of a verify: lines compared by the cut-short job are NOT marked (compared > marked)" 'audit_ok "$OUT/aud_stp.out" && [ "$(audit_f "$OUT/aud_stp.out" compared_not_marked)" -gt 0 ] || { audit_show "$OUT/aud_stp.out"; false; }'
 # a real SIGINT at a few moments of one run (the coverage differs from machine to machine, the subset rule does not)
 if [ "$SAN" = thread ]; then
-  echo "  SKIP  audit, SIGINT (TSan is too slow for the timing)"
+  skip "audit, SIGINT (TSan is too slow for the timing)"
 else
   audit_sigint_ok() {
     local d p i
@@ -234,7 +233,7 @@ if [ -w /dev/full ]; then
   timeout $TMO "$OUT/cli" $RUN -f "Bulk copy" --log /dev/full > "$OUT/clean_full.out" 2>&1; rc=$?
   check "log on /dev/full, clean run: warns once but still exits 0 (nothing was lost)" '[ $rc -eq 0 ] && [ "$(grep -c "cannot write to the log file" "$OUT/clean_full.out")" = "1" ] || { echo "    rc=$rc"; tail -5 "$OUT/clean_full.out"; false; }'
 else
-  echo "  SKIP  /dev/full not writable: log write failure checks"
+  skip "/dev/full not writable: log write failure checks"
 fi
 # CLFLUSHOPT (D1): the flush instruction is chosen at run time and named in the banner
 if grep -qw clflushopt /proc/cpuinfo 2>/dev/null; then HAVE_OPT=1; else HAVE_OPT=0; fi
@@ -270,10 +269,11 @@ DDR5TEST_THROW_IN_WORKER=1 timeout $TMO "$OUT/cli_inject" $RUN -f "Solid and che
 check "worker exception: exit 3 and 'internal error' logged (no terminate, no hang; --fpu threads joined)" '[ $rc -eq 3 ] && grep -q "internal error: injected worker failure" "$OUT/inj_throw.out" || { echo "    rc=$rc"; tail -5 "$OUT/inj_throw.out"; false; }'
 # Barrier protocol (G1): worker 0 makes one sync() call more than worker 1 in a run that is never
 log="$OUT/inj_sync.log"; rm -f "$log"
-DDR5TEST_EXTRA_SYNC=1 timeout $TMO "$OUT/cli_inject" $RUN -f "Solid and checker" --log "$log" > "$OUT/inj_sync.out" 2>&1; rc=$?
+# the abort is expected; the braces keep the shell from printing "Aborted"
+{ DDR5TEST_EXTRA_SYNC=1 timeout $TMO "$OUT/cli_inject" $RUN -f "Solid and checker" --log "$log" > "$OUT/inj_sync.out" 2>&1; } 2> /dev/null; rc=$?
 check "barrier protocol: an extra sync() on one worker is caught (abort with the worker numbers, no hang, no pass)" '[ $rc -ge 128 ] && grep -q "barrier protocol violated in .*: worker 1 made [0-9]* sync() calls, worker 0 made [0-9]*" "$OUT/inj_sync.out" || { echo "    rc=$rc"; tail -4 "$OUT/inj_sync.out"; false; }'
 
-echo "== 4. stop: SIGINT at several moments in every test; the run must end within STOPWAIT seconds, exit 4 (0 if it had already finished), report no error"
+sec "4. stop: SIGINT at several moments in every test; the run must end within STOPWAIT seconds, exit 4 (0 if it had already finished), report no error"
 # The first Ctrl-C is the stop request (the CLI ends the current step and prints the summary).
 STOPWAIT=${STOPWAIT:-5}
 case "$SAN" in *address*) STOPWAIT=$((STOPWAIT * 3)) ;; esac
@@ -301,7 +301,7 @@ stop_test_ok() {
   done
 }
 if [ "$SAN" = thread ]; then
-  echo "  SKIP  stop checks under TSan (the read/write storm tests race by design and TSan is too slow for the timing)"
+  skip "stop checks under TSan (the read/write storm tests race by design and TSan is too slow for the timing)"
 else
   mapfile -t STOPNAMES < <("$OUT/cli" --list | sed -E 's/^ *[0-9]+ +(Q +)?[a-z0-9]+ +//')
   check "the built-in suite lists 28 tests to stop-test" '[ ${#STOPNAMES[@]} -eq 28 ]'
@@ -310,12 +310,12 @@ else
   done
 fi
 
-echo "== 4b. exit code and summary of a stopped run (docs/history/FIXES.md #3)"
+sec "4b. exit code and summary of a stopped run (docs/history/FIXES.md #3)"
 # 4 = stopped early with no errors found so far; the summary must not read like a pass. A stop the user asked for in
 # advance (--minutes) is a finished run (exit 0). Errors found win (exit 1; stop-on-error is checked in section 3).
 check "usage documents exit code 4" '"$OUT/cli" --help | grep -q "4 = stopped early"'
 if [ "$SAN" = thread ]; then
-  echo "  SKIP  exit code of a stopped run under TSan (too slow for the timing)"
+  skip "exit code of a stopped run under TSan (too slow for the timing)"
 else
   rm -f "$OUT/ic.log"
   "$OUT/cli" -mb 128 -t 2 --no-large-pages --test-seconds 20 -f "Idle gaps" --log "$OUT/ic.log" > "$OUT/ic.out" 2>&1 < /dev/null &
@@ -325,6 +325,5 @@ else
   check "--minutes limit: the run's own end is a finished run (exit 0, 'finished in', reason 'time limit reached', no INCOMPLETE)" '[ $rc -eq 0 ] && grep -q "^finished in .*no errors.*time limit reached" "$OUT/tl.out" && ! grep -q "INCOMPLETE" "$OUT/tl.out" || { echo "    rc=$rc"; tail -3 "$OUT/tl.out"; false; }'
 fi
 
-echo
-if [ $fail -eq 0 ]; then echo "SELFTEST PASSED"; else echo "SELFTEST FAILED (outputs in $OUT)"; fi
+report_done "SELFTEST${SAN:+ (SAN=$SAN)}" "outputs in $OUT"
 exit $fail

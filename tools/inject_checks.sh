@@ -43,7 +43,7 @@ inject_checks_portable() {
   log="$OUT/inj_rw.log"; rm -f "$log"
   # TSan exclusion, same reason as in the clean runs of selftest.sh
   if [ "${SAN:-}" = thread ]; then
-    echo "  SKIP  rwstorm injection (races by design, see the comment at the clean-run list)"
+    skip "rwstorm injection (races by design, see the comment at the clean-run list)"
   else
     timeout $TMO "$INJ" $RUN -f "Read/write storm, hash data" --log "$log" > "$OUT/inj_rw.out" 2>&1; rc=$?
     check "rwstorm: exit 1, 2 planted lines found by the final check (thr 0) and 1 read-side fault by the concurrent verify (thr 1); 4 bits" '[ $rc -eq 1 ] && [ "$(grep -c "^ERROR" "$log")" = "3" ] && [ "$(grep -c "rwstorm-read thr=0 " "$log")" = "2" ] && [ "$(grep -c "rwstorm-read thr=1 " "$log")" = "1" ] && grep -q "3 bad lines, 4 bits" "$OUT/inj_rw.out" || { echo "    rc=$rc ERROR lines: $(grep -c "^ERROR" "$log" 2>/dev/null)"; grep "run seed" "$OUT/inj_rw.out"; false; }'
@@ -73,13 +73,9 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   mkdir -p "$OUT" || exit 2
   TMO=${TMO:-120}          # every run is wrapped in timeout: a hang must fail the check (exit code 124), not stall CI
   RUN="-mb 64 -t 2 --no-large-pages --test-seconds 3"
-  fail=0
-  ok()    { printf '  PASS  %s\n' "$1"; }
-  bad()   { printf '  FAIL  %s\n' "$1"; fail=1; }
-  check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
-  echo "== fault injection: planted faults must be found ($INJ, logs in $OUT)"
+  . "$(dirname "$0")/report.sh"
+  sec "fault injection: planted faults must be found ($INJ, logs in $OUT)"
   inject_checks_portable "$INJ" "$OUT"
-  echo
-  if [ $fail -eq 0 ]; then echo "INJECTION CHECKS PASSED"; else echo "INJECTION CHECKS FAILED (outputs in $OUT)"; fi
+  report_done "INJECTION CHECKS" "outputs in $OUT"
   exit $fail
 fi
