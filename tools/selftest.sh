@@ -170,7 +170,7 @@ inject_checks_portable "$OUT/cli_inject" "$OUT"
 check "fill: no log-write warning when the log is healthy" '! grep -q "cannot write to the log file" "$OUT/inj_fill.out"'
 
 echo "== 3b. coverage audit (E2f): the page map must never claim more than the engine really compared"
-# The fault-injection build records every 64-byte line that IO::verify / the chase compares (src/inject.cpp,
+# The fault-injection build records every 64-byte line that IO::verify / the chase compares (src/engine/inject.cpp,
 # independent of CoverageMap) and prints one "audit:" line after the coverage line. marked_not_compared must always
 # be 0 (map = subset of the audit); compared_not_marked may be above 0 only where a stop cut a job short.
 audit_f() { sed -n 's/^audit:.*[[:space:]]'"$2"'=\(-\{0,1\}[0-9]\{1,\}\).*/\1/p' "$1" | head -1; }
@@ -310,7 +310,7 @@ else
   done
 fi
 
-echo "== 4b. exit code and summary of a stopped run (FIXES.md #3)"
+echo "== 4b. exit code and summary of a stopped run (docs/history/FIXES.md #3)"
 # 4 = stopped early with no errors found so far; the summary must not read like a pass. A stop the user asked for in
 # advance (--minutes) is a finished run (exit 0). Errors found win (exit 1; stop-on-error is checked in section 3).
 check "usage documents exit code 4" '"$OUT/cli" --help | grep -q "4 = stopped early"'

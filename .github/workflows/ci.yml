@@ -37,7 +37,7 @@ jobs:
         # Findings are listed in the log; .clang-tidy sets WarningsAsErrors to empty, so they do not fail the job.
         run: |
           clang-tidy-18 -p build/cmake --quiet \
-            $(ls src/*.cpp | grep -v -e gui_main.cpp -e gui_window.cpp -e gui_text.cpp -e gui_dpi.cpp -e platform_win.cpp -e inject.cpp) \
+            $(ls src/engine/*.cpp src/algos/*.cpp src/cli/*.cpp src/gui/gui_run.cpp | grep -v -e platform_win.cpp -e inject.cpp) \
             2>&1 | tee tidy.log
       - name: Summary
         run: echo "clang-tidy warnings:" "$(grep -c 'warning:' tidy.log || true)"

@@ -25,7 +25,7 @@ elseif(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   message(FATAL_ERROR "On Linux ddr5ramtest is built with Clang; found ${CMAKE_CXX_COMPILER_ID}. Configure with -DCMAKE_CXX_COMPILER=clang++.")
 endif()
 
-# Version: generated header in the build directory (see src/build_version.h.in).
+# Version: generated header in the build directory (see src/engine/build_version.h.in).
 set(DDR5_BUILD_NUMBER 0)
 find_package(Git QUIET)
 if(GIT_FOUND AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
@@ -48,7 +48,7 @@ if(NOT DDR5_VERSION)
   set(DDR5_VERSION "unknown")
 endif()
 set(DDR5_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
-configure_file(src/build_version.h.in "${DDR5_GENERATED_DIR}/build_version.h" @ONLY)
+configure_file(src/engine/build_version.h.in "${DDR5_GENERATED_DIR}/build_version.h" @ONLY)
 message(STATUS "ddr5ramtest version: ${DDR5_VERSION} (build ${DDR5_BUILD_NUMBER})")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -94,35 +94,35 @@ else()
 endif()
 
 set(ENGINE_SOURCES
-  src/algo.cpp
-  src/algo_chase.cpp
-  src/algo_coherency.cpp
-  src/algo_copy.cpp
-  src/algo_evolve.cpp
-  src/algo_fill.cpp
-  src/algo_hammer.cpp
-  src/algo_march.cpp
-  src/algo_pagemix.cpp
-  src/algo_probe.cpp
-  src/algo_rwstorm.cpp
-  src/flush.cpp
-  src/gen.cpp
-  src/log.cpp
-  src/order.cpp
-  src/params.cpp
-  src/run.cpp
-  src/seed.cpp
-  src/suite.cpp
-  src/suite_data.cpp)
+  src/algos/algo.cpp
+  src/algos/algo_chase.cpp
+  src/algos/algo_coherency.cpp
+  src/algos/algo_copy.cpp
+  src/algos/algo_evolve.cpp
+  src/algos/algo_fill.cpp
+  src/algos/algo_hammer.cpp
+  src/algos/algo_march.cpp
+  src/algos/algo_pagemix.cpp
+  src/algos/algo_probe.cpp
+  src/algos/algo_rwstorm.cpp
+  src/engine/flush.cpp
+  src/engine/gen.cpp
+  src/engine/log.cpp
+  src/engine/order.cpp
+  src/engine/params.cpp
+  src/engine/run.cpp
+  src/engine/seed.cpp
+  src/engine/suite.cpp
+  src/engine/suite_data.cpp)
 if(WIN32)
-  list(APPEND ENGINE_SOURCES src/platform_win.cpp)
+  list(APPEND ENGINE_SOURCES src/engine/platform_win.cpp)
 else()
-  list(APPEND ENGINE_SOURCES src/platform_posix.cpp)
+  list(APPEND ENGINE_SOURCES src/engine/platform_posix.cpp)
 endif()
 
-# The run-time AVX2 check (src/cpu_check.cpp) must run on a CPU that has no AVX2
+# The run-time AVX2 check (src/engine/cpu_check.cpp) must run on a CPU that has no AVX2
 foreach(lib ddr5_cpucheck ddr5_cpucheck_inject)
-  add_library(${lib} STATIC src/cpu_check.cpp)
+  add_library(${lib} STATIC src/engine/cpu_check.cpp)
   target_include_directories(${lib} PUBLIC src)
   if(MSVC)
     target_compile_options(${lib} PRIVATE /O2 /EHsc /utf-8 /W4 /wd4324)
@@ -138,7 +138,7 @@ foreach(lib ddr5_cpucheck ddr5_cpucheck_inject)
     endif()
   endif()
 endforeach()
-# DDR5TEST_INJECT changes the body of inline functions in headers (src/lineio.h, src/audit.h, src/inject.h). Every
+# DDR5TEST_INJECT changes the body of inline functions in headers (src/engine/lineio.h, src/engine/audit.h, src/engine/inject.h). Every
 # translation unit that includes such a header and ends up in one program must see the same value, or the same inline
 # function has two definitions (an ODR violation). So the define is PUBLIC on the inject libraries: any target that
 # links one of them (ddr5test_cli_inject, ...) compiles its own sources with it as well. The rule, checked below:
@@ -149,15 +149,15 @@ add_library(ddr5engine STATIC ${ENGINE_SOURCES})
 target_include_directories(ddr5engine PUBLIC src "${DDR5_GENERATED_DIR}")
 target_link_libraries(ddr5engine PUBLIC ddr5_flags ddr5_cpucheck)
 
-add_library(ddr5engine_inject STATIC ${ENGINE_SOURCES} src/inject.cpp)
+add_library(ddr5engine_inject STATIC ${ENGINE_SOURCES} src/engine/inject.cpp)
 target_include_directories(ddr5engine_inject PUBLIC src "${DDR5_GENERATED_DIR}")
 target_link_libraries(ddr5engine_inject PUBLIC ddr5_flags ddr5_cpucheck_inject)
 target_compile_definitions(ddr5engine_inject PUBLIC DDR5TEST_INJECT) # PUBLIC on purpose, see the rule above
 
-add_executable(ddr5test_cli src/main_cli.cpp)
+add_executable(ddr5test_cli src/cli/main_cli.cpp)
 target_link_libraries(ddr5test_cli PRIVATE ddr5engine)
 
-add_executable(ddr5test_cli_inject src/main_cli.cpp)
+add_executable(ddr5test_cli_inject src/cli/main_cli.cpp)
 target_link_libraries(ddr5test_cli_inject PRIVATE ddr5engine_inject)
 
 add_executable(unit_tests tools/unit_tests.cpp)
@@ -165,20 +165,20 @@ target_link_libraries(unit_tests PRIVATE ddr5engine)
 
 set(EXES ddr5test_cli ddr5test_cli_inject unit_tests)
 
-# Hardware measurement for FIXES.md #6 (not part of the default build): cmake --build <dir> --target flush_order_bench
+# Hardware measurement for docs/history/FIXES.md #6 (not part of the default build): cmake --build <dir> --target flush_order_bench
 add_executable(flush_order_bench EXCLUDE_FROM_ALL tools/flush_order_bench.cpp)
 target_link_libraries(flush_order_bench PRIVATE ddr5engine)
 
-# The GUI's run control, log writer and rules (src/gui_run.cpp, src/gui_model.h): no Win32 calls, so it is built on every
+# The GUI's run control, log writer and rules (src/gui/gui_run.cpp, src/gui/gui_model.h): no Win32 calls, so it is built on every
 # platform (Clang on Linux, MSVC on Windows) and the Linux CI job compiles it even though the window is Windows only.
-add_library(ddr5gui_logic STATIC src/gui_run.cpp)
+add_library(ddr5gui_logic STATIC src/gui/gui_run.cpp)
 target_include_directories(ddr5gui_logic PUBLIC src)
 target_link_libraries(ddr5gui_logic PUBLIC ddr5engine)
 
 if(WIN32)
   enable_language(RC)
-  # Entry point, window, DPI helpers and text conversion: the only files that include <windows.h> (via src/gui_win.h).
-  add_executable(ddr5ramtest WIN32 src/gui_main.cpp src/gui_window.cpp src/gui_text.cpp src/gui_dpi.cpp src/app.rc)
+  # Entry point, window, DPI helpers and text conversion: the only files that include <windows.h> (via src/gui/gui_win.h).
+  add_executable(ddr5ramtest WIN32 src/gui/gui_main.cpp src/gui/gui_window.cpp src/gui/gui_text.cpp src/gui/gui_dpi.cpp src/gui/app.rc)
   target_link_libraries(ddr5ramtest PRIVATE ddr5gui_logic ddr5engine)
   target_include_directories(ddr5ramtest PRIVATE "${DDR5_GENERATED_DIR}") # app.rc includes build_version.h
   target_link_options(ddr5ramtest PRIVATE /SUBSYSTEM:WINDOWS /MANIFEST:NO)   # the manifest is embedded by app.rc

@@ -142,7 +142,7 @@ unit tests, and the self-test on every push and pull request.
 
 ## Extra algorithms
 
-`src/suite_data.cpp` defines the built-in suite. Two further algorithms can be added to it: `hammer` (n-sided row
+`src/engine/suite_data.cpp` defines the built-in suite. Two further algorithms can be added to it: `hammer` (n-sided row
 hammer, keys `rowstride`, `aggressors`, `acts`, `rounds`) and `probe` (row-hit versus row-conflict latency by address
 distance, informational; keys `samples`, `stride`). Edit the suite, rebuild and run `unit_tests` (`test_extra_algos`
 covers both).

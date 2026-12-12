@@ -1,4 +1,4 @@
-// flush_order_bench.cpp - does a read right after a flush of the same line come from DRAM? (FIXES.md #6)
+// flush_order_bench.cpp - does a read right after a flush of the same line come from DRAM? (docs/history/FIXES.md #6)
 //
 // IO::store (flush = 1) is `store; CLFLUSH[OPT]` and IO::verify is `load; compare; CLFLUSH[OPT]`, with only a
 // compiler barrier between the flush and the next access. This program times the load that follows a store +
@@ -18,8 +18,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
-#include "flush.h"
-#include "lineio.h"
+#include "engine/flush.h"
+#include "engine/lineio.h"
 
 using namespace ddr5;
 

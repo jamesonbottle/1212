@@ -17,26 +17,26 @@
 #include <new>
 #include <stdexcept>
 #include <system_error>
-#include "algo.h"
-#include "cpu_check.h"
-#include "coverage.h"
-#include "cpu_set.h"
-#include "flush.h"
-#include "lineio.h"
-#include "gen.h"
-#include "gui_dpi.h"
-#include "gui_layout.h"
-#include "gui_model.h"
-#include "log.h"
-#include "order.h"
-#include "params.h"
-#include "run.h"
-#include "seed.h"
-#include "sizing.h"
-#include "start_guard.h"
-#include "stop_gate.h"
-#include "suite.h"
-#include "types.h"
+#include "algos/algo.h"
+#include "engine/cpu_check.h"
+#include "engine/coverage.h"
+#include "engine/cpu_set.h"
+#include "engine/flush.h"
+#include "engine/lineio.h"
+#include "engine/gen.h"
+#include "gui/gui_dpi.h"
+#include "gui/gui_layout.h"
+#include "gui/gui_model.h"
+#include "engine/log.h"
+#include "engine/order.h"
+#include "engine/params.h"
+#include "engine/run.h"
+#include "engine/seed.h"
+#include "engine/sizing.h"
+#include "gui/start_guard.h"
+#include "gui/stop_gate.h"
+#include "engine/suite.h"
+#include "engine/types.h"
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -1530,7 +1530,7 @@ static void test_run_status() {
         Run R(lg);
         R.stop = true; // Stop pressed while the run is still starting up
         int rc = run_suite(st, R);
-        // FIXES.md #3: a run stopped before it finished must not look like a pass
+        // docs/history/FIXES.md #3: a run stopped before it finished must not look like a pass
         CHECK(rc == kExitIncomplete, "run_suite with stop already set must return %d (incomplete), got %d",
               kExitIncomplete, rc);
         CHECK(text.find("[loop") == std::string::npos, "a Stop requested before the start was lost: a test ran");
@@ -2117,7 +2117,7 @@ static void test_pages_except() {
     CHECK(runs({99, 5}, 8) == V({{0, 5}, {6, 2}}), "a page number past the end is ignored");
 }
 
-// The --coverage stop test must be exact and must never wrap (FIXES.md #2).
+// The --coverage stop test must be exact and must never wrap (docs/history/FIXES.md #2).
 static void test_coverage_target() {
     // The bug: --coverage 281474976710656 on a 256 MB region (65536 pages) wrapped pct * total to 0, so the
     // old covered * 100 >= pct * total stopped the run at 0 % covered.
