@@ -37,7 +37,7 @@
 //   chase     mlp list, seeds
 //   copy      method, block
 //   hammer    rowstride, aggressors, acts, rounds     (no built-in test uses hammer or probe: they are extras, see
-//   probe     samples, stride                          README "Extra algorithms"; unit_tests test_extra_algos covers them)
+//   probe     samples, stride                          README "Extra algorithms"; unit_tests algo.extra_algos covers them)
 // clang-format on
 
 #include <initializer_list>

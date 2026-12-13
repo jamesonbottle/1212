@@ -152,7 +152,7 @@ on the point-14 manual checklist. Changes:
 
 **Status: done.** Actions only (format, clang-tidy report, Linux build and unit tests, selftest none/ASan+UBSan/TSan,
 Windows `/W4 /w44365 /WX` incl. GUI link): all passed on commit 794c391. Not run on a real machine: proven for the rules
-(`test_gui_input`), not yet by typing into the window (point 14). Changes:
+(`gui_model.gui_input`), not yet by typing into the window (point 14). Changes:
 - `gui_model.h`: `parse_number` takes digits only (no sign, separator or other-script digits; end blanks ignored) and
   returns Empty, Ok, NotANumber or TooBig. `check_threads`, `check_megabytes` return Automatic, Valid, NotANumber,
   TooSmall or TooLarge with the range. `validate_form` checks the whole form; `settings_from_form` builds the engine
