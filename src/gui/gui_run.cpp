@@ -38,7 +38,7 @@ GuiRun::~GuiRun() {
 }
 
 void GuiRun::open_log(const LogPaths& paths, const Settings& s) {
-    std::lock_guard<std::mutex> l(logMu_);
+    std::lock_guard<std::mutex> l(orderMu_);
     {
         std::lock_guard<std::mutex> o(outMu_);
         lastLine_.clear();
@@ -46,34 +46,13 @@ void GuiRun::open_log(const LogPaths& paths, const Settings& s) {
         undelivered_.reset();
         ++outputVersion_;
     }
-    logFailed_ = false;
-    logPlace_ = LogPlace::Exe;
-    if (log_.is_open())
-        log_.close();
-    log_.clear();
-    log_.open(paths.primary, std::ios::app);
-    if (!log_.is_open()) {
-        log_.clear();
-        if (!paths.fallback.empty()) {
-            log_.open(paths.fallback, std::ios::app);
-            logPlace_ = LogPlace::Temp;
-        }
-        if (!log_.is_open()) {
-            log_.clear();
-            logPlace_ = LogPlace::None;
-        }
-    }
+    log_.open(paths); // the folder, the fallback and the failures are LogWriter's (gui_log.h)
     const std::string header = header_line(s);
     {
         std::lock_guard<std::mutex> o(outMu_);
         append_output(header);
     }
-    if (log_.is_open()) {
-        log_ << header;
-        log_.flush();
-        if (!log_)
-            logFailed_ = true;
-    }
+    log_.write(header);
 }
 
 void GuiRun::append_output(const std::string& text) {
@@ -92,7 +71,7 @@ std::string GuiRun::output() const {
 
 // The Logger's sink: the engine calls it from its worker threads.
 void GuiRun::write_log(const std::string& text) {
-    std::lock_guard<std::mutex> l(logMu_); // held over both, so the file and the output box have the same order
+    std::lock_guard<std::mutex> l(orderMu_); // held over both, so the file and the output box have the same order
     {
         std::lock_guard<std::mutex> o(outMu_);
         append_output(text);
@@ -103,12 +82,7 @@ void GuiRun::write_log(const std::string& text) {
             lastLine_ = text.substr(b, e - b + 1);
         }
     }
-    if (log_.is_open()) {
-        log_ << text;
-        log_.flush();
-        if (!log_)
-            logFailed_ = true;
-    }
+    log_.write(text); // one engine block, one flush; a failure sets log_.failed() for the status line
 }
 
 std::unique_ptr<RunDone> GuiRun::take_undelivered() {
@@ -164,16 +138,14 @@ bool GuiRun::start(const Settings& s, const LogPaths& paths, DoneFn onDone, std:
                 });
             },
             why)) {
-        std::lock_guard<std::mutex> l(logMu_);
+        std::lock_guard<std::mutex> l(orderMu_);
         const std::string line = "run did not start: " + why + "\n";
         {
             std::lock_guard<std::mutex> o(outMu_);
             append_output(line);
         }
-        if (log_.is_open()) {
-            log_ << line; // best effort, the header line is already there
-            log_.close();
-        }
+        log_.write(line); // best effort, the header line is already there
+        log_.close();
         ended_ = true;
         run_.reset(); // the values of an earlier run must not pass for this one's
         return false;
@@ -208,18 +180,11 @@ void GuiRun::finish() {
 }
 
 void GuiRun::close_log() {
-    std::lock_guard<std::mutex> l(logMu_);
-    if (log_.is_open())
-        log_.close();
+    log_.close(); // waits for a block that is being written
 }
 
 bool GuiRun::try_close_log() {
-    if (!logMu_.try_lock())
-        return false;
-    if (log_.is_open())
-        log_.close();
-    logMu_.unlock();
-    return true;
+    return log_.try_close();
 }
 
 } // namespace ddr5::gui

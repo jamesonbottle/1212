@@ -12,6 +12,7 @@ inline constexpr const wchar_t* kWindowClass = L"Ddr5RamTestWindow";
 // Global\ so that a copy in another user session (fast user switching, RDP) counts too
 inline constexpr const wchar_t* kOnceMutex = L"Global\\Ddr5RamTestSingleInstance";
 inline constexpr const wchar_t* kLogFileName = L"ddr5ramtest.log";
+inline constexpr const wchar_t* kLogFolderName = L"ddr5ramtest"; // under %LOCALAPPDATA%
 
 // ---- window and boxes ----
 inline constexpr const wchar_t* kAppTitle = L"DDR5 RAM Test";
@@ -29,13 +30,21 @@ inline constexpr const wchar_t* kUnlockedRefused =
 // ---- tabs, groups and labels ----
 // An & in a caption marks its Alt+letter key (a label moves focus to the field after it). Each letter is used once
 // in the window: S (Start/Stop), M, R, B, E on the Testing page; C, G, T, F, U on the Advanced page; P, N, V, W on the
-// Limits page; O (Copy) on the Output page; Q (Force quit).
+// Limits page; O (Copy), L (Open log), D (Open log folder) on the Output page; Q (Force quit).
 inline constexpr const wchar_t* kTabTesting = L"Testing";
 inline constexpr const wchar_t* kTabAdvanced = L"Advanced";
 inline constexpr const wchar_t* kTabLimits = L"Limits";
 inline constexpr const wchar_t* kTabLimitsError = L"Limits (!)"; // a field on that page needs fixing
 inline constexpr const wchar_t* kTabOutput = L"Output";
 inline constexpr const wchar_t* kCopy = L"C&opy to clipboard";
+inline constexpr const wchar_t* kOpenLog = L"Open &log";
+inline constexpr const wchar_t* kOpenLogFolder = L"Open log fol&der";
+// The line above those buttons: the file the log goes to (the path is put after the prefix).
+inline constexpr const wchar_t* kLogFilePrefix = L"Log file: ";
+inline constexpr const wchar_t* kLogFileInTemp = L" (the usual folder could not be used)";
+inline constexpr const wchar_t* kLogFileNone = L"No log file could be opened: the text of the run is in this tab only.";
+inline constexpr const wchar_t* kNoLogToOpen = L"There is no log file to open yet. A test creates it when it starts.";
+inline constexpr const wchar_t* kOpenFailed = L"Windows could not open it.";
 inline constexpr const wchar_t* kGroupSystem = L"System status";
 inline constexpr const wchar_t* kGroupSettings = L"Test settings";
 inline constexpr const wchar_t* kGroupStatus = L"Test status";

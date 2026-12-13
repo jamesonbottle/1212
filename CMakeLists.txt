@@ -175,6 +175,7 @@ set(UNIT_TEST_SOURCES
   tests/gen_tests.cpp
   tests/gui_dpi_tests.cpp
   tests/gui_layout_tests.cpp
+  tests/gui_log_tests.cpp
   tests/gui_model_tests.cpp
   tests/gui_run_tests.cpp
   tests/line_diff_tests.cpp
@@ -202,7 +203,7 @@ target_link_libraries(flush_order_bench PRIVATE ddr5engine)
 
 # The GUI's run control, log writer and rules (src/gui/gui_run.cpp, src/gui/gui_model.h): no Win32 calls, so it is built on every
 # platform (Clang on Linux, MSVC on Windows) and the Linux CI job compiles it even though the window is Windows only.
-add_library(ddr5gui_logic STATIC src/gui/gui_run.cpp)
+add_library(ddr5gui_logic STATIC src/gui/gui_run.cpp src/gui/gui_log.cpp)
 target_include_directories(ddr5gui_logic PUBLIC src)
 target_link_libraries(ddr5gui_logic PUBLIC ddr5engine)
 target_link_libraries(unit_tests PRIVATE ddr5gui_logic) # tests/gui_run_tests.cpp
@@ -214,7 +215,7 @@ if(WIN32)
   target_link_libraries(ddr5ramtest PRIVATE ddr5gui_logic ddr5engine)
   target_include_directories(ddr5ramtest PRIVATE "${DDR5_GENERATED_DIR}") # app.rc includes build_version.h
   target_link_options(ddr5ramtest PRIVATE /SUBSYSTEM:WINDOWS /MANIFEST:NO)   # the manifest is embedded by app.rc
-  target_link_libraries(ddr5ramtest PRIVATE comctl32 user32 gdi32 advapi32)
+  target_link_libraries(ddr5ramtest PRIVATE comctl32 user32 gdi32 advapi32 shell32) # shell32: ShellExecuteExW (Open log)
   list(APPEND EXES ddr5ramtest)
 endif()
 

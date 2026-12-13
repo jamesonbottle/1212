@@ -15,3 +15,4 @@
 #endif
 #include <windows.h>
 #include <commctrl.h>
+#include <shellapi.h> // ShellExecuteExW: the Open log buttons (shell32 is linked in CMakeLists.txt)

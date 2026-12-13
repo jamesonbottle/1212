@@ -4,25 +4,18 @@
 // checked by CI) on every platform.
 #include <atomic>
 #include <chrono>
-#include <filesystem>
-#include <fstream>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
+#include "gui/gui_log.h"
 #include "gui/gui_model.h"
 #include "engine/log.h"
 #include "engine/run.h"
 #include "engine/suite.h"
 
 namespace ddr5::gui {
-
-// Where the log is written: `primary` first, `fallback` when that cannot be opened (either may be empty).
-struct LogPaths {
-    std::filesystem::path primary;
-    std::filesystem::path fallback;
-};
 
 // What the worker hands to the UI thread when run_suite() has returned.
 struct RunDone {
@@ -79,8 +72,11 @@ class GuiRun {
     // Follow the run. status() needs has_run().
     Run::Status status() const { return run_->status(); }
     u64 error_count() const { return run_ ? run_->error_count() : 0; }
-    bool log_failed() const { return logFailed_.load(); }
-    LogPlace log_place() const { return logPlace_; }
+    // The log of the current or last run: a write failed (disk full...), which choice of folder was opened (None: no
+    // log), and the file itself (empty when none). They change only in start(), on the UI thread.
+    bool log_failed() const { return log_.failed(); }
+    LogPlace log_place() const { return log_.place(); }
+    const std::filesystem::path& log_path() const { return log_.path(); }
 
   private:
     void open_log(const LogPaths& paths, const Settings& s);
@@ -93,17 +89,16 @@ class GuiRun {
     std::atomic<bool> busy_{false};
     std::atomic<bool> ended_{true}; // run_suite() of the current run has returned
 
-    // Two locks, so that the UI never waits for the disk: logMu_ is held while the file is written, outMu_ only while
-    // text is copied in or out. The engine writes from its worker threads. Order: logMu_, then outMu_.
-    std::mutex logMu_; // guards log_
-    std::ofstream log_;
+    // Two locks of this class, so that the UI never waits for the disk: orderMu_ is held while a block goes to the file
+    // and to the output text (so both have the same order), outMu_ only while text is copied in or out. The engine
+    // writes from its worker threads. Order: orderMu_, then outMu_. The file has a lock of its own inside LogWriter.
+    std::mutex orderMu_;
+    LogWriter log_;
     mutable std::mutex outMu_; // guards lastLine_, output_ and undelivered_
     std::string lastLine_;
     std::string output_;
     std::unique_ptr<RunDone> undelivered_;
     std::atomic<u64> outputVersion_{0};
-    LogPlace logPlace_ = LogPlace::Exe;
-    std::atomic<bool> logFailed_{false};
 };
 
 } // namespace ddr5::gui

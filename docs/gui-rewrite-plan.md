@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4-9 done; 3 and 10-15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4-10 done; 3 and 11-15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -287,15 +287,37 @@ in the log, process gone). Not tried on a real machine. Changes:
 ## 10. Log file
 
 **Fix.**
-- [ ] Path `%LOCALAPPDATA%\ddr5ramtest\ddr5ramtest.log`, not next to the exe (may be read-only). Create the folder; fall
+- [x] Path `%LOCALAPPDATA%\ddr5ramtest\ddr5ramtest.log`, not next to the exe (may be read-only). Create the folder; fall
       back to `%TEMP%`; show the path used in the window.
-- [ ] Open UTF-8, append; header line with version, settings, date.
-- [ ] Check every write; first failure sets a log-failed flag shown in the result text (as today).
-- [ ] Flush per error block (crash loses nothing), not per progress line.
-- [ ] **Open log** and **Open log folder** buttons (`ShellExecuteW`, result checked).
-- [ ] Log writer is a class with its own mutex and a unit test (open failure, write failure, fallback path).
+- [x] Open UTF-8, append; header line with version, settings, date.
+- [x] Check every write; first failure sets a log-failed flag shown in the result text (as today).
+- [x] Flush per error block (crash loses nothing), not per progress line.
+- [x] **Open log** and **Open log folder** buttons (`ShellExecuteW`, result checked).
+- [x] Log writer is a class with its own mutex and a unit test (open failure, write failure, fallback path).
 
 **Done when.** Full disk, read-only folder and locked file each give a visible message and the run still works.
+
+**Status: done.** Linux `tools/check.sh` passes; the new and the run-control tests also pass under ASan+UBSan and TSan. The
+Windows files were only syntax-checked here (mingw-w64, `-Wall -Wextra -Wconversion -Wsign-conversion -Wshadow`, clean);
+MSVC `/W4 /w44365 /WX` is the CI Windows job, and nothing was run on a real machine (point 14). Changes:
+- `gui_log.h/.cpp`: `LogWriter` (plain C++, own mutex) opens the file for appending, makes the folder, tries the fallback
+  when the usual path cannot be opened, and flushes once per `write()`. The engine's text reaches it as whole blocks (one
+  error report, one message) and progress lines are only printed for the console front-end (`log.console`), so that is a
+  flush per block. A failed write sets
+  `failed()` until the next `open()`; later blocks are tried again. `make_log_paths` builds the two paths. Tests in
+  `tests/gui_log_tests.cpp`: the paths, folder creation and appending, fallback and no log, a full disk (`/dev/full`, POSIX
+  only), and four threads writing whole blocks.
+- `GuiRun` uses it (its own file, file lock and flags are gone); `LogPlace::Exe` is now `LogPlace::Normal`.
+- Window: the log is `%LOCALAPPDATA%\ddr5ramtest\ddr5ramtest.log` (fallback `%TEMP%\ddr5ramtest.log`; before, next to the
+  exe). The Output tab names the file in use (before the first run, the one that will be used; the fallback is marked) and
+  has **Open log** and **Open log folder**. `ShellExecuteExW` with the result checked; a `.log` with no program opens in
+  Notepad; a file or folder that does not exist yet, or a failure, gets a message box. The log box is shorter (168 instead
+  of 232 dialog units) so the window is not taller; `gui_layout.gui_layout` checks that the Output page is no taller than
+  the Testing page. `shell32` is linked in CMake.
+- What the user sees for each case of "done when": no usable log, the Output tab says so; the usual folder not usable, it
+  names the fallback; a write that fails, a run that finds errors says "log file incomplete (disk full?)". A run that finds
+  no errors and loses a write says nothing (only its header and a few messages are written). A log locked by another
+  program is the "cannot be opened" case on Windows, so it takes the fallback; that has not been tried there.
 
 ## 11. Memory, privileges, large pages
 

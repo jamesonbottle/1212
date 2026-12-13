@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- GUI: the log file moved from next to the exe to `%LOCALAPPDATA%\ddr5ramtest\ddr5ramtest.log` (falls back to the temp
+  folder); the Output tab names it and has Open log and Open log folder buttons.
 - GUI: logoff and shutdown stop a running test and close the log; closing the window twice no longer force-quits.
 - GUI: shows the tested memory, lock state and large pages; new Output tab with copy to clipboard; each way a run can
   end has its own status text; group boxes are painted correctly.

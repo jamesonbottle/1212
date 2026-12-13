@@ -337,6 +337,13 @@ TEST_CASE("gui_model.run_state") {
     d.logFailed = true;
     CHECK((std::wstring(outcome_text(RunOutcome::ErrorsFound, d)) == kErrorsLogIncomplete));
 
+    // the line that names the log file
+    const std::wstring path = L"C:\\Users\\a\\AppData\\Local\\ddr5ramtest\\ddr5ramtest.log";
+    CHECK((log_file_line(LogPlace::Normal, path) == std::wstring(kLogFilePrefix) + path));
+    CHECK((log_file_line(LogPlace::Temp, path) == std::wstring(kLogFilePrefix) + path + kLogFileInTemp));
+    CHECK((log_file_line(LogPlace::None, path) == kLogFileNone));
+    CHECK((log_file_line(LogPlace::Normal, L"") == kLogFileNone)); // a place without a path is no log
+
     UiInput in;
     in.formOk = false;
     CHECK(!ui_view(in).startEnabled);

@@ -46,24 +46,25 @@ struct FontDeleter {
 };
 using Font = std::unique_ptr<std::remove_pointer_t<HFONT>, FontDeleter>;
 
-std::wstring exe_dir_file(const wchar_t* name) {
-    wchar_t p[MAX_PATH * 2];
-    const DWORD n = GetModuleFileNameW(nullptr, p, static_cast<DWORD>(sizeof p / sizeof p[0]));
-    std::wstring s(p, n);
-    const size_t k = s.find_last_of(L"\\/");
-    s = k == std::wstring::npos ? L"" : s.substr(0, k + 1);
-    return s + name;
+// The value of an environment variable, empty when it is not set.
+std::wstring env_value(const wchar_t* name) {
+    const DWORD n = GetEnvironmentVariableW(name, nullptr, 0); // the size with the terminating NUL; 0: not set
+    if (n == 0)
+        return std::wstring();
+    std::wstring v(n, L'\0');
+    const DWORD got = GetEnvironmentVariableW(name, v.data(), n);
+    if (got == 0 || got >= n) // gone, or longer than it was a moment ago
+        return std::wstring();
+    v.resize(got);
+    return v;
 }
 
-// The log goes next to the exe; the temp folder is the fallback (the exe may be in a read-only folder).
+// The log goes to %LOCALAPPDATA%\ddr5ramtest\ (not next to the exe, which may be in a read-only folder); the temp
+// folder is the fallback. The folders are Windows' to name; make_log_paths (gui_log.h) builds the two paths.
 LogPaths log_paths() {
-    LogPaths p;
-    p.primary = exe_dir_file(kLogFileName);
     wchar_t tp[MAX_PATH + 1];
     const DWORD n = GetTempPathW(MAX_PATH, tp);
-    if (n && n <= MAX_PATH)
-        p.fallback = std::wstring(tp, n) + kLogFileName;
-    return p;
+    return make_log_paths(env_value(L"LOCALAPPDATA"), n && n <= MAX_PATH ? std::wstring(tp, n) : std::wstring());
 }
 
 SystemInfo query_system() {
@@ -138,8 +139,9 @@ struct MainWindow::Impl {
          hStart = nullptr, hCache = nullptr, hRng = nullptr, hSet = nullptr, hFpu = nullptr, hMbHint = nullptr,
          hThrHint = nullptr, hUnlocked = nullptr, hLoops = nullptr, hMinutes = nullptr, hCover = nullptr,
          hMaxLog = nullptr, hLimitHint = nullptr, hTested = nullptr, hLocked = nullptr, hLargePages = nullptr,
-         hOutput = nullptr, hCopy = nullptr;
-    bool limitsFlagged = false; // the Limits tab shows that a field on it needs fixing
+         hOutput = nullptr, hCopy = nullptr, hLogPath = nullptr;
+    std::filesystem::path logFile; // the file the log line names and the Open buttons use (empty: there is none)
+    bool limitsFlagged = false;    // the Limits tab shows that a field on it needs fixing
     std::vector<HWND> lockWhileRunning;
     GuiRun run;
     double endT = 0;
@@ -471,6 +473,57 @@ struct MainWindow::Impl {
             MessageBoxW(wnd, kCopyFailed, kAppTitle, MB_OK | MB_ICONWARNING);
     }
 
+    // The line on the Output page that names the log file, and the file the two Open buttons work on. Before the first
+    // test it is where the log will go; a test that starts says where it really went (the usual folder may not work).
+    void show_log_file(LogPlace place, const std::filesystem::path& file) {
+        logFile = file;
+        set_text(hLogPath, log_file_line(place, file.wstring()));
+    }
+
+    // Opens a file or folder the way a double click does, and says whether Windows did it. A .log file may have no
+    // program of its own; Notepad is tried then.
+    bool shell_open(const std::wstring& target, bool isFile) {
+        SHELLEXECUTEINFOW sei{};
+        sei.cbSize = sizeof sei;
+        sei.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI; // no COM here, so no asynchronous start; errors are ours
+        sei.hwnd = wnd;
+        sei.lpVerb = L"open";
+        sei.lpFile = target.c_str();
+        sei.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteExW(&sei))
+            return true;
+        const DWORD err = GetLastError();
+        const bool noProgram = err == ERROR_NO_ASSOCIATION || reinterpret_cast<INT_PTR>(sei.hInstApp) == SE_ERR_NOASSOC;
+        if (!isFile || !noProgram)
+            return false;
+        const std::wstring quoted = L"\"" + target + L"\"";
+        SHELLEXECUTEINFOW notepad = sei;
+        notepad.lpFile = L"notepad.exe";
+        notepad.lpParameters = quoted.c_str();
+        return ShellExecuteExW(&notepad) != FALSE;
+    }
+
+    void open_log_file() {
+        std::error_code ec;
+        if (logFile.empty() || !std::filesystem::is_regular_file(logFile, ec)) {
+            MessageBoxW(wnd, kNoLogToOpen, kAppTitle, MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        if (!shell_open(logFile.wstring(), true))
+            MessageBoxW(wnd, kOpenFailed, kAppTitle, MB_OK | MB_ICONWARNING);
+    }
+
+    void open_log_folder() {
+        std::error_code ec;
+        const std::filesystem::path dir = logFile.parent_path();
+        if (logFile.empty() || !std::filesystem::is_directory(dir, ec)) {
+            MessageBoxW(wnd, kNoLogToOpen, kAppTitle, MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        if (!shell_open(dir.wstring(), false))
+            MessageBoxW(wnd, kOpenFailed, kAppTitle, MB_OK | MB_ICONWARNING);
+    }
+
     FormValues read_form() const {
         FormValues f;
         f.threadsText = read_text(hThr);
@@ -623,6 +676,7 @@ struct MainWindow::Impl {
             return true;
         };
         const bool started = run.start(s, log_paths(), post_done, why);
+        show_log_file(run.log_place(), run.log_path()); // the log is opened, or not, before the run is
         if (!started) {
             abort_start(why);
             return;
@@ -772,6 +826,13 @@ struct MainWindow::Impl {
         hOutput = item(ID_OUTPUT);
         hCopy = item(ID_COPY);
         EnableWindow(hCopy, FALSE); // until a run has written something
+        hLogPath = item(ID_LOGPATH);
+        const LogPaths planned =
+            log_paths(); // where the first log will go; a missing %LOCALAPPDATA% goes to the fallback
+        if (!planned.primary.empty())
+            show_log_file(LogPlace::Normal, planned.primary);
+        else
+            show_log_file(LogPlace::Temp, planned.fallback);
 
         SendMessageW(hBeep, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(hStopErr, BM_SETCHECK, BST_CHECKED, 0);
@@ -897,6 +958,10 @@ struct MainWindow::Impl {
             }
             if (LOWORD(wp) == ID_COPY && HIWORD(wp) == BN_CLICKED)
                 copy_result();
+            if (LOWORD(wp) == ID_OPENLOG && HIWORD(wp) == BN_CLICKED)
+                open_log_file();
+            if (LOWORD(wp) == ID_OPENLOGDIR && HIWORD(wp) == BN_CLICKED)
+                open_log_folder();
             return 0;
         case kRunDone: {
             const std::unique_ptr<RunDone> done(reinterpret_cast<RunDone*>(lp));

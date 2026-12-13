@@ -9,15 +9,13 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include "gui/gui_log.h"
 #include "gui/gui_text.h"
 #include "engine/sizing.h"
 #include "engine/suite.h"
 #include "engine/types.h"
 
 namespace ddr5::gui {
-
-// Where the log of a run went: next to the exe, the temp folder, or nowhere.
-enum class LogPlace { Exe, Temp, None };
 
 // What the machine offers right now.
 struct SystemInfo {
@@ -51,7 +49,7 @@ struct DoneInfo {
     u64 errors = 0;
     bool logFailed = false; // a write to the log file failed (disk full...)
     bool stopRequested = false;
-    LogPlace logPlace = LogPlace::Exe;
+    LogPlace logPlace = LogPlace::Normal;
 };
 
 inline constexpr u64 kMinMegabytes = 64; // the least a typed size may be, and the floor of the automatic one
@@ -389,7 +387,7 @@ inline const wchar_t* outcome_text(RunOutcome outcome, const DoneInfo& d) {
         if (d.stopRequested)
             return kStoppedWithErrors;
         switch (d.logPlace) {
-        case LogPlace::Exe:
+        case LogPlace::Normal:
             return kErrorsSeeLog;
         case LogPlace::Temp:
             return kErrorsLogInTemp;
@@ -401,6 +399,17 @@ inline const wchar_t* outcome_text(RunOutcome outcome, const DoneInfo& d) {
         break;
     }
     return L"";
+}
+
+// The line on the Output page that says where the log goes: the path, with a note when the usual folder was not
+// usable, or that there is no log file.
+inline std::wstring log_file_line(LogPlace place, const std::wstring& path) {
+    if (place == LogPlace::None || path.empty())
+        return kLogFileNone;
+    std::wstring line = std::wstring(kLogFilePrefix) + path;
+    if (place == LogPlace::Temp)
+        line += kLogFileInTemp;
+    return line;
 }
 
 struct UiInput {

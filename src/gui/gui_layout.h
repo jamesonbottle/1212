@@ -50,7 +50,10 @@ enum ControlId : int {
     ID_LOCKED,
     ID_LARGEPAGES,
     ID_OUTPUT,
-    ID_COPY
+    ID_COPY,
+    ID_LOGPATH, // the line that names the log file
+    ID_OPENLOG,
+    ID_OPENLOGDIR
 };
 
 namespace layout {
@@ -194,7 +197,10 @@ inline constexpr Control kControls[] = {
     caution(2, 4, ID_LIMITHINT, L""),
     // Output page
     log_box(3, 0, ID_OUTPUT),
-    push_button(3, 1, ID_COPY, kCopy),
+    caution(3, 1, ID_LOGPATH, L""),
+    push_button(3, 2, ID_COPY, kCopy),
+    push_button(3, 3, ID_OPENLOG, kOpenLog),
+    push_button(3, 4, ID_OPENLOGDIR, kOpenLogFolder),
 };
 inline constexpr std::size_t kControlCount = sizeof kControls / sizeof kControls[0];
 inline constexpr int kPageCount = 4;
@@ -252,7 +258,7 @@ inline int cell_dlu(Kind k) {
     case Kind::PushButton:
         return 14;
     case Kind::Log:
-        return 232;
+        return 168; // with the log line and three buttons under it, the Output page is no taller than the Testing page
     case Kind::Button:
         return 22;
     case Kind::Caution:

@@ -1,6 +1,7 @@
 // gui_layout_tests.cpp - unit tests for the gui layout module.
 #include "test_harness.h"
 #include <cmath>
+#include <vector>
 #include "gui/gui_layout.h"
 
 // The GUI's control table and rectangles (gui_layout.h): pure geometry, so it is checked here on every platform.
@@ -138,6 +139,19 @@ TEST_CASE("gui_layout.gui_layout") {
     const Result a2 = compute(t, kControlCount, dlu_x(kClientWidth, m2), m2);
     CHECK_MESSAGE((a1.contentHeight > 0 && std::abs(a2.contentHeight - 2 * a1.contentHeight) <= 60),
                   "content height " << a1.contentHeight << " at 1x, " << a2.contentHeight << " at 2x");
+    // The window is as tall as its tallest page. The Testing page sets that; a page that grows past it (the Output
+    // page with its log line and buttons) would make the whole window taller, so it is held back.
+    auto page_height = [&](int page) {
+        std::vector<Control> only;
+        for (int i = 0; i < n; ++i)
+            if (t[i].kind == Kind::Tab || t[i].page == page)
+                only.push_back(t[i]);
+        return compute(only.data(), only.size(), dlu_x(kClientWidth, m1), m1).contentHeight;
+    };
+    CHECK_MESSAGE(page_height(3) <= page_height(0),
+                  "Output page " << page_height(3) << " px, Testing page " << page_height(0) << " px");
+    CHECK(a1.contentHeight == page_height(0));
+
     const Result wide = compute(t, kControlCount, dlu_x(kClientWidth, m1) + 100, m1);
     CHECK_MESSAGE(wide.contentHeight == a1.contentHeight, "a wider window must not change the height");
     for (int i = 1; i < n; ++i) {
