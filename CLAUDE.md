@@ -18,7 +18,8 @@ Clang on Linux, MSVC on Windows.
 
 ## Layout (`src/`; includes are rooted there: `#include "engine/run.h"`)
 - `engine/`: everything except algorithms and front-ends.
-  - run loop and API: `run.h`, `run.cpp`, `run_data.h`; suite: `suite.*`; `params.*`, `seed.*`, `sizing.h`.
+  - run loop and API: `run.h`, `run.cpp`, `run_data.h`; templates `run_loops.h` (for_jobs, walk*), `run_parallel.h`.
+  - suite: `suite.*` (selection, driver), `suite_summary.*` (end-of-run report), `fpu.*` (--fpu stress); `params.*`, `seed.*`, `sizing.h`.
   - data generators `gen.*`, address orders `order.*`, `coverage.h`, line access and flush `lineio.h`, `flush.*`.
   - OS layer: `platform.h`, `platform_posix.cpp`, `platform_win.cpp`; CPU checks `cpu_check.*`, `cpu_set.h`.
   - `suite_data.cpp`: built-in test table, data only.

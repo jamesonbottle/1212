@@ -50,17 +50,6 @@ std::vector<TestDef> builtin_suite();
 // The tests a run with these settings executes: filters applied
 std::vector<TestDef> select_tests(const Settings& s, std::vector<TestDef> tests);
 
-// The arithmetic of one FPU stress thread (--fpu), exposed so the unit tests can run it.
-constexpr int kFpuInner = 20000;
-constexpr u64 kFpuReseedLoops = 1000;
-struct FpuKernel {
-    float v[8][8];
-    u64 loops = 0; // outer loops since the last re-seed
-    FpuKernel() { reseed(); }
-    void reseed();
-    void run(unsigned outer);
-    float sink() const;
-};
 // What run_suite returns (and the CLI exits with): 0 = finished, no errors; 1 = memory errors found; 2 = could not
 // start; 3 = internal error; kExitIncomplete = stopped early (Ctrl-C, the GUI's Stop button) before the run finished,
 // with no errors found up to then. Errors found win over "stopped early" (1, not 4). A stop that the user asked for in

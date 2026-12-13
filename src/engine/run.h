@@ -158,7 +158,8 @@ struct Run {
     u64 error_count() const { return errors.errTotal.load(); }
 
   private:
-    friend struct SuiteDriver; // suite.cpp: the implementation of run_suite
+    friend struct SuiteDriver;  // suite.cpp: the implementation of run_suite
+    friend struct SuiteSummary; // suite_summary.cpp: the end-of-run report reads the statistics
     // The steps of report() (run.cpp): count the bad line in the statistics, count what a re-read showed,
     // then write the finished text to the console and the log.
     u64 count_error(const LineDiff& d, u64 off, double tnow); // returns the number of bad lines of this test

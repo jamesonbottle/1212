@@ -17,6 +17,10 @@ int main() {
     run_flush_tests();
     run_cpu_check_tests();
     run_run_tests();
+    run_run_parallel_tests();
+    run_run_loops_tests();
+    run_run_status_tests();
+    run_fpu_tests();
     run_platform_tests();
     run_cpu_set_tests();
     run_sizing_tests();

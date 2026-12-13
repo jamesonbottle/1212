@@ -1,4 +1,4 @@
-// suite.cpp - run_suite, failure summary, FPU stress.
+// suite.cpp - run_suite (SuiteDriver) and select_tests. Reporting: suite_summary.cpp. FPU stress: fpu.cpp.
 #include "engine/suite.h"
 #include <algorithm>
 #include <atomic>
@@ -11,85 +11,16 @@
 #include <vector>
 #include "algos/algo.h"
 #include "build_version.h"
+#include "engine/fpu.h"
 #include "engine/inject.h"
 #include "engine/log.h"
 #include "engine/params.h"
 #include "engine/platform.h"
 #include "engine/seed.h"
 #include "engine/sizing.h"
+#include "engine/suite_summary.h"
 
 namespace ddr5 {
-
-// Bytes as GiB for printing; a region never nears 2^53 bytes, so the double is exact.
-static double gib(u64 bytes) {
-    return (double)bytes / 1073741824.0;
-}
-
-static void emit_skew(const char* prefix, const Stats& s, u64 regionBytes, const Logger& log) {
-    u64 n = s.lines.load();
-    if (n < 16)
-        return;
-    std::string out;
-    for (int b = 6; b < 48 && (1ull << b) < regionBytes; b++) {
-        double f = (double)s.abit[b].load() / (double)n;
-        if (f >= 0.85 || f <= 0.15) {
-            char buf[64];
-            snprintf(buf, sizeof buf, " bit%d=%d(%.0f%%)", b, f >= 0.85 ? 1 : 0, 100.0 * (f >= 0.85 ? f : 1 - f));
-            out += buf;
-        }
-    }
-    if (out.empty())
-        log.emitf("%saddress bits: errors are spread evenly (no single address bit explains them)\n", prefix);
-    else
-        log.emitf(
-            "%saddress-bit skew (>=85%% of errors share a value):%s\n%s-> errors cluster on one side of these bits: "
-            "suspect one rank/bank/row/subchannel region\n",
-            prefix, out.c_str(), prefix);
-}
-
-// Keeps the FPU loop from being optimised away.
-static std::atomic<float> g_fpu_sink{0};
-
-void FpuKernel::reseed() {
-    for (int i = 0; i < 8; i++)
-        for (int l = 0; l < 8; l++)
-            v[i][l] = 1.0f + 0.01f * (float)i;
-    loops = 0;
-}
-void FpuKernel::run(unsigned outer) {
-    __m256 x[8];
-    for (int i = 0; i < 8; i++)
-        x[i] = _mm256_loadu_ps(v[i]);
-    const __m256 m = _mm256_set1_ps(1.0000001f), k = _mm256_set1_ps(0.0000001f);
-    for (unsigned o = 0; o < outer; o++) {
-        for (int it = 0; it < kFpuInner; it++)
-            for (int i = 0; i < 8; i++)
-                x[i] = _mm256_add_ps(_mm256_mul_ps(x[i], m), k);
-        if (++loops >= kFpuReseedLoops) {
-            loops = 0;
-            for (int i = 0; i < 8; i++)
-                x[i] = _mm256_set1_ps(1.0f + 0.01f * (float)i);
-        }
-    }
-    for (int i = 0; i < 8; i++)
-        _mm256_storeu_ps(v[i], x[i]);
-}
-float FpuKernel::sink() const {
-    float s = 0;
-    for (int i = 0; i < 8; i++)
-        s += v[i][0];
-    return s;
-}
-
-// Priority and pinning (decided 2026-11-13, D6)
-static void fpu_stress(std::atomic<bool>& stop) {
-    plat::lower_priority();
-    FpuKernel K;
-    while (!stop.load(std::memory_order_relaxed)) {
-        K.run(1);
-        g_fpu_sink.store(g_fpu_sink.load(std::memory_order_relaxed) + K.sink(), std::memory_order_relaxed);
-    }
-}
 
 // Runs its function when the scope ends, normally or because an exception is leaving it.
 template <class F>
@@ -99,22 +30,6 @@ struct ScopeExit {
     ScopeExit& operator=(const ScopeExit&) = delete;
     ~ScopeExit() { f(); }
     F f;
-};
-
-// The FPU stress threads (--stress-fpu): they run next to the memory tests for the length of the run.
-struct FpuThreads {
-    std::atomic<bool> halt{false};
-    std::vector<std::thread> th;
-    void start(int n) {
-        for (int i = 0; i < n; i++)
-            th.emplace_back(fpu_stress, std::ref(halt));
-    }
-    void stop() {
-        halt = true;
-        for (auto& t : th)
-            if (t.joinable())
-                t.join();
-    }
 };
 
 // The tests of the built-in suite that this run was asked for (enabled, in the quick set
@@ -208,7 +123,8 @@ struct SuiteDriver {
             run_tests();
             fpu.stop();
             const bool incomplete = stopped_early();
-            print_final_summary(plat::now() - t0, incomplete);
+            SuiteSummary::print_final_summary(
+                R, cfg, SuiteOutcome{plat::now() - t0, incomplete, total, runSeed, failedTests}, failedNames);
             return R.total.lines ? 1 : incomplete ? kExitIncomplete : 0;
         } catch (const std::exception& e) { // the guards above have already run
             R.log.emitf("internal error: %s\n", e.what());
@@ -410,7 +326,7 @@ struct SuiteDriver {
                 failedTests++;
                 if (std::find(failedNames.begin(), failedNames.end(), sel[ti].name) == failedNames.end())
                     failedNames.push_back(sel[ti].name);
-                print_failure_detail(bad);
+                SuiteSummary::print_failure_detail(R, bad, total);
                 R.total.lines += bad;
                 R.total.bits += R.st.bits.load();
                 for (int b = 0; b < 48; b++)
@@ -443,66 +359,11 @@ struct SuiteDriver {
         return bad;
     }
 
-    // What the failed test found: counts, where in the address space, which DQ lanes / beats
-    void print_failure_detail(u64 bad) {
-        R.log.emitf("    %llu bad lines, %llu bits; first error %.1f s into this test (%.1f s into the run)\n",
-                    (unsigned long long)bad, (unsigned long long)R.st.bits.load(), R.errors.firstErrTest.load(),
-                    R.errors.firstErrRun.load());
-        emit_skew("    ", R.st, total, R.log);
-        std::string l1 = "    DQ lane errors  : ";
-        for (int l = 0; l < 32; l++)
-            if (R.st.lane[l])
-                l1 += "[" + std::to_string(l) + "]=" + std::to_string(R.st.lane[l].load()) + " ";
-        std::string l2 = "    BL16 beat errors: ";
-        for (int b = 0; b < 16; b++)
-            if (R.st.beat[b])
-                l2 += "[" + std::to_string(b) + "]=" + std::to_string(R.st.beat[b].load()) + " ";
-        R.log.emit(l1 + "\n" + l2 + "\n");
-        R.log.emitf("    x8 on-die-ECC codeword (8 lanes x 16 beats, assumed layout) bit-count 1/2/3-4/5+: "
-                    "%llu/%llu/%llu/%llu   re-read: transient=%llu stable=%llu unstable=%llu\n",
-                    (unsigned long long)R.st.blk[0].load(), (unsigned long long)R.st.blk[1].load(),
-                    (unsigned long long)R.st.blk[2].load(), (unsigned long long)R.st.blk[3].load(),
-                    (unsigned long long)R.st.trans.load(), (unsigned long long)R.st.stable.load(),
-                    (unsigned long long)R.st.unstable.load());
-    }
-
     // A stop that nobody asked for in advance (Ctrl-C, the GUI's Stop, a stop on the first error) ended the run before
     // it was done. A --coverage target or --minutes limit sets stopReason: that run ended as the user asked.
     // (A stop that arrives just as the last test ends also counts: the run cannot tell, and "stopped" is the safe
     // word.)
     bool stopped_early() const { return R.stop.load() && R.progress.stopReason.empty(); }
-
-    void print_final_summary(double el, bool incomplete) {
-        const bool errors = R.total.lines.load() != 0;
-        // "no errors" next to a run that was cut short would read as a pass: say it did not finish
-        const char* verdict = errors ? "ERRORS FOUND" : incomplete ? "INCOMPLETE, no errors found so far" : "no errors";
-        std::string why = R.progress.stopReason;
-        if (why.empty() && incomplete)
-            why = errors && cfg.stopOnErr ? "stopped at the first error (--stop-on-error)"
-                                          : "stopped before all tests finished (Ctrl-C or Stop)";
-        R.log.emitf("\n%s %.0fs: %s (%llu bad lines, %d failing test runs)%s%s\n",
-                    incomplete ? "stopped after" : "finished in", el, verdict, (unsigned long long)R.total.lines.load(),
-                    failedTests, why.empty() ? "" : "  - ", why.c_str());
-        R.log.emitf("total coverage: %s%% of the %llu pages (4 KiB, virtual addresses) of the %.2f GiB tested region "
-                    "verified\n",
-                    percent_text(R.cover.pages_covered(), R.cover.pages_total()).c_str(),
-                    (unsigned long long)R.cover.pages_total(), gib(total));
-        DDR5_INJECT(audit_report, R); // E2f: fault-injection builds only
-        R.log.emitf("total verified passes: %.1fx\n", (double)R.progress.vtotal.load() / (double)total);
-        if (R.errors.logFailed)
-            R.log.emitf("WARNING: writing to the log file '%s' failed (see above): its error details are incomplete\n",
-                        cfg.logFile.c_str());
-        if (!failedNames.empty()) {
-            R.log.emitf("tests with errors:\n");
-            for (auto& n : failedNames)
-                R.log.emitf("    %s\n", n.c_str());
-        }
-        if (R.total.lines) {
-            R.log.emitf("first error: %.1f s into the run   (run seed 0x%016llX)\nwhole run:\n",
-                        R.errors.firstErrRun.load(), (unsigned long long)runSeed);
-            emit_skew("    ", R.total, total, R.log);
-        }
-    }
 };
 
 int run_suite(const Settings& s, Run& R) {

@@ -106,6 +106,7 @@ set(ENGINE_SOURCES
   src/algos/algo_probe.cpp
   src/algos/algo_rwstorm.cpp
   src/engine/flush.cpp
+  src/engine/fpu.cpp
   src/engine/gen.cpp
   src/engine/log.cpp
   src/engine/order.cpp
@@ -113,6 +114,7 @@ set(ENGINE_SOURCES
   src/engine/run.cpp
   src/engine/seed.cpp
   src/engine/suite.cpp
+  src/engine/suite_summary.cpp
   src/engine/suite_data.cpp)
 if(WIN32)
   list(APPEND ENGINE_SOURCES src/engine/platform_win.cpp)
@@ -169,6 +171,7 @@ set(UNIT_TEST_SOURCES
   tests/cpu_check_tests.cpp
   tests/cpu_set_tests.cpp
   tests/flush_tests.cpp
+  tests/fpu_tests.cpp
   tests/gen_tests.cpp
   tests/gui_dpi_tests.cpp
   tests/gui_layout_tests.cpp
@@ -176,6 +179,9 @@ set(UNIT_TEST_SOURCES
   tests/line_diff_tests.cpp
   tests/order_tests.cpp
   tests/platform_tests.cpp
+  tests/run_loops_tests.cpp
+  tests/run_parallel_tests.cpp
+  tests/run_status_tests.cpp
   tests/run_tests.cpp
   tests/seed_tests.cpp
   tests/sizing_tests.cpp
