@@ -28,7 +28,8 @@ LogPaths make_log_paths(const std::filesystem::path& localAppData, const std::fi
 class LogWriter {
   public:
     // Closes a log that is still open, creates the folder of `paths.primary` when it is missing, and opens the file for
-    // appending (text goes in as it is: UTF-8). When that does not work the fallback is tried. Never throws.
+    // appending, in text mode (UTF-8; Windows line ends there). When that does not work the fallback is tried. Never
+    // throws.
     LogPlace open(const LogPaths& paths);
 
     // Appends `text` and flushes it, so one call is one block that a crash cannot lose half of: the engine's

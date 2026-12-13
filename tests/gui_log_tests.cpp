@@ -26,8 +26,9 @@ struct TestDir {
     }
 };
 
+// Read in text mode, as the log is written: on Windows each "\n" is "\r\n" in the file.
 std::string read_all(const fs::path& p) {
-    std::ifstream in(p, std::ios::binary);
+    std::ifstream in(p);
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
