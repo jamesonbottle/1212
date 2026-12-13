@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4-11, 13 done; 3, 12, 14, 15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4-11, 13 done; 12 needs a Narrator check; 3, 14, 15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -345,14 +345,21 @@ line, help box, a 256 MB run). Not run on a real machine. Changes:
 **Fix.**
 - [ ] Accessible name for every control (static label before edit, no `WM_GETOBJECT`); check with Narrator and
       Accessibility Insights.
-- [ ] Text contrast follows system colours; the red error count is never the only signal (also text "errors found").
-- [ ] Tooltips (`TOOLTIPS_CLASS`) per field with unit and allowed range.
-- [ ] No fixed minimum font size; layout survives larger Windows text size.
-- [ ] Beep on error stays optional (`MessageBeep`); `FlashWindowEx` on the taskbar button when an error is found while
+- [x] Text contrast follows system colours; the red error count is never the only signal (also text "errors found").
+- [x] Tooltips (`TOOLTIPS_CLASS`) per field with unit and allowed range.
+- [x] No fixed minimum font size; layout survives larger Windows text size.
+- [x] Beep on error stays optional (`MessageBeep`); `FlashWindowEx` on the taskbar button when an error is found while
       the window is inactive.
-- [ ] No tray/notification in v1.
+- [x] No tray/notification in v1.
 
 **Done when.** The whole window is usable with keyboard only and with Narrator; texts read in a sensible order.
+
+**Status: code done, not checked with a screen reader.** Linux `tools/check.sh` passes; cross-built with mingw-w64 and
+tried under Wine. The first box and the "done when" line need Narrator on a real machine (point 14). Changes:
+- The Output box has a label ("Run text:", Alt+X).
+- Error count reads "N - errors found" above zero; the taskbar button flashes when errors appear in an inactive window.
+- Tooltips on the six number fields: what the field is and the allowed range.
+- Already in place: system colours, font sizes from the system font, optional beep, no tray icon.
 
 ## 13. Robustness against the system
 

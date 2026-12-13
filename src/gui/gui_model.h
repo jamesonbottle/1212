@@ -313,6 +313,19 @@ inline std::wstring limits_hint(const FormCheck& c) {
     return kHintLimitsOk;
 }
 
+// A field's tooltip: what it is, then the range a typed number must be in.
+inline std::wstring field_tip(const wchar_t* what, const FieldCheck& f) {
+    return std::wstring(what) + kTipAllowed + std::to_wstring(f.min) + kHintTo + std::to_wstring(f.max) + kHintEnd;
+}
+
+// The error count as shown: above zero it also says so in words.
+inline std::wstring errors_text(u64 errors) {
+    std::wstring s = std::to_wstring(errors);
+    if (errors)
+        s += kErrorsSuffix;
+    return s;
+}
+
 // The engine refused to start because the memory could not be locked (its last line names the command line option
 // that overrides it). The GUI words that for its own check box.
 inline bool refused_for_unlocked_memory(const std::string& lastEngineLine) {

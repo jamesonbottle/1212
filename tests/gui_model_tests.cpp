@@ -403,3 +403,12 @@ TEST_CASE("gui_model.sleep") {
     in.done.slept = false;
     CHECK((ui_view(in).status == std::wstring(kFinished)));
 }
+
+// Tooltips carry the unit and the range; the error count says "errors" in words too (point 12).
+TEST_CASE("gui_model.accessibility_texts") {
+    using namespace ddr5::gui;
+    const FieldCheck c = check_threads(L"", 8);
+    CHECK((field_tip(kTipThreads, c) == std::wstring(kTipThreads) + L"Allowed: 1 to 8."));
+    CHECK((errors_text(0) == L"0"));
+    CHECK((errors_text(3) == L"3 - errors found"));
+}

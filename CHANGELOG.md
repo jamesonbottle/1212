@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- GUI: tooltips on the number fields, a label for the run text, errors also named in words, taskbar flash on errors.
 - GUI: a run interrupted by sleep says so; theme and text-size changes apply while running.
 - GUI: "Large pages" says why there are none, before a run too; new Large pages help button on the Advanced tab.
 - GUI: the log file moved from next to the exe to `%LOCALAPPDATA%\ddr5ramtest\ddr5ramtest.log` (falls back to the temp

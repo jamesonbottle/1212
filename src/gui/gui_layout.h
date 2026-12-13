@@ -198,11 +198,12 @@ inline constexpr Control kControls[] = {
     edit(2, 3, ID_MAXLOG),
     caution(2, 4, ID_LIMITHINT, L""),
     // Output page
-    log_box(3, 0, ID_OUTPUT),
-    caution(3, 1, ID_LOGPATH, L""),
-    push_button(3, 2, ID_COPY, kCopy),
-    push_button(3, 3, ID_OPENLOG, kOpenLog),
-    push_button(3, 4, ID_OPENLOGDIR, kOpenLogFolder),
+    label(3, 0, kLabelOutput),
+    log_box(3, 1, ID_OUTPUT),
+    caution(3, 2, ID_LOGPATH, L""),
+    push_button(3, 3, ID_COPY, kCopy),
+    push_button(3, 4, ID_OPENLOG, kOpenLog),
+    push_button(3, 5, ID_OPENLOGDIR, kOpenLogFolder),
 };
 inline constexpr std::size_t kControlCount = sizeof kControls / sizeof kControls[0];
 inline constexpr int kPageCount = 4;
@@ -260,7 +261,8 @@ inline int cell_dlu(Kind k) {
     case Kind::PushButton:
         return 14;
     case Kind::Log:
-        return 168; // with the log line and three buttons under it, the Output page is no taller than the Testing page
+        return 156; // with its label, the log line and three buttons, the Output page is no taller than the Testing
+                    // page
     case Kind::Button:
         return 22;
     case Kind::Caution:

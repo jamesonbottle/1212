@@ -30,12 +30,24 @@ inline constexpr const wchar_t* kUnlockedRefused =
 // ---- tabs, groups and labels ----
 // An & in a caption marks its Alt+letter key (a label moves focus to the field after it). Each letter is used once
 // in the window: S (Start/Stop), M, R, B, E on the Testing page; C, G, T, F, U on the Advanced page; P, N, V, W on the
-// Limits page; O (Copy), L (Open log), D (Open log folder) on the Output page; Q (Force quit), H (Large pages help).
+// Limits page; O (Copy), L (Open log), D (Open log folder) on the Output page; Q (Force quit), H (Large pages help), X
+// (the run text).
 inline constexpr const wchar_t* kTabTesting = L"Testing";
 inline constexpr const wchar_t* kTabAdvanced = L"Advanced";
 inline constexpr const wchar_t* kTabLimits = L"Limits";
 inline constexpr const wchar_t* kTabLimitsError = L"Limits (!)"; // a field on that page needs fixing
 inline constexpr const wchar_t* kTabOutput = L"Output";
+inline constexpr const wchar_t* kLabelOutput = L"Run te&xt:";       // names the Output box for a screen reader
+inline constexpr const wchar_t* kErrorsSuffix = L" - errors found"; // the red count is not the only signal
+// ---- tooltips of the fields: the unit, then the allowed range (gui_model.h puts the numbers in) ----
+inline constexpr const wchar_t* kTipMegabytes = L"Memory to test, in MB. Empty: automatic. ";
+inline constexpr const wchar_t* kTipThreads = L"Test threads. Empty: one per usable CPU. ";
+inline constexpr const wchar_t* kTipLoops = L"Stop after this many passes over the tests. Empty or 0: no limit. ";
+inline constexpr const wchar_t* kTipMinutes = L"Stop after this many minutes. Empty or 0: no limit. ";
+inline constexpr const wchar_t* kTipCoverage =
+    L"Stop when this percentage of the memory is verified. Empty or 0: no limit. ";
+inline constexpr const wchar_t* kTipMaxLog = L"Error reports written to the log. Empty: 200. 0: all. ";
+inline constexpr const wchar_t* kTipAllowed = L"Allowed: ";
 inline constexpr const wchar_t* kCopy = L"C&opy to clipboard";
 inline constexpr const wchar_t* kOpenLog = L"Open &log";
 inline constexpr const wchar_t* kOpenLogFolder = L"Open log fol&der";

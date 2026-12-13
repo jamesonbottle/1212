@@ -174,6 +174,7 @@ struct MainWindow::Impl {
          hOutput = nullptr, hCopy = nullptr, hLogPath = nullptr;
     std::filesystem::path logFile; // the file the log line names and the Open buttons use (empty: there is none)
     bool limitsFlagged = false;    // the Limits tab shows that a field on it needs fixing
+    HWND tips = nullptr;           // the tooltip control (none: the window works without tooltips)
     std::vector<HWND> lockWhileRunning;
     GuiRun run;
     double endT = 0;
@@ -187,7 +188,8 @@ struct MainWindow::Impl {
     u64 shownOutput = 0;                   // GuiRun::output_version() of the text in the Output box
     StopGate gate;                         // Stop / close rules (stop_gate.h)
     bool mbAuto = true, setting = true;
-    std::unordered_map<HWND, std::wstring> shown; // last text per control, to avoid flicker
+    std::unordered_map<HWND, std::wstring> shown;   // last text per control, to avoid flicker
+    std::unordered_map<HWND, std::wstring> tipText; // the tooltip each field has now
     u64 totalMB = 0;
     LargePageSupport largePageSupport = LargePageSupport::Available; // read once in build_ui
 
@@ -629,6 +631,44 @@ struct MainWindow::Impl {
         setting = false;
     }
 
+    // Sets the tooltip of a field, adding it the first time. Tooltips are a help only: a failure is ignored.
+    void set_tip(HWND field, const std::wstring& text) {
+        if (!tips || !field)
+            return;
+        auto& cur = tipText[field];
+        if (cur == text)
+            return;
+        const bool known = !cur.empty();
+        cur = text;
+        TOOLINFOW ti{};
+        ti.cbSize = sizeof ti;
+        ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        ti.hwnd = wnd;
+        ti.uId = reinterpret_cast<UINT_PTR>(field);
+        ti.lpszText = const_cast<LPWSTR>(cur.c_str()); // the control copies it
+        SendMessageW(tips, known ? TTM_UPDATETIPTEXTW : TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti));
+    }
+
+    void update_tips(const FormCheck& c) {
+        set_tip(hMB, field_tip(kTipMegabytes, c.megabytes));
+        set_tip(hThr, field_tip(kTipThreads, c.threads));
+        set_tip(hLoops, field_tip(kTipLoops, c.loops));
+        set_tip(hMinutes, field_tip(kTipMinutes, c.minutes));
+        set_tip(hCover, field_tip(kTipCoverage, c.coverage));
+        set_tip(hMaxLog, field_tip(kTipMaxLog, c.maxLog));
+    }
+
+    // Flashes the taskbar button when the first errors of a run show up while the user is looking elsewhere.
+    void flash_if_inactive() {
+        if (GetForegroundWindow() == wnd)
+            return;
+        FLASHWINFO fi{};
+        fi.cbSize = sizeof fi;
+        fi.hwnd = wnd;
+        fi.dwFlags = FLASHW_TRAY | FLASHW_TIMERNOFG; // until the window comes to the front
+        FlashWindowEx(&fi);
+    }
+
     // The two lines under the number fields, and Start: it is enabled only while both fields are valid. Nothing is
     // changed in the fields themselves. While a run is going the fields are locked and the free memory is the run's own
     // doing, so nothing is checked then.
@@ -641,6 +681,7 @@ struct MainWindow::Impl {
         set_text(hThrHint, threads_hint(c));
         set_text(hLimitHint, limits_hint(c));
         flag_limits_tab(!c.limits_ok());
+        update_tips(c);
         formOk = c.ok();
     }
 
@@ -699,10 +740,12 @@ struct MainWindow::Impl {
         // one decimal, never 100.0 early
         set_text(hCov, utf8_to_wide(percent_text(st.pagesCovered, st.pagesTotal)) + L" %");
         const u64 err = st.errors;
-        set_text(hErr, std::to_wstring(err));
+        set_text(hErr, errors_text(err));
         if (err != lastErr) {
             if (err > lastErr && is_checked(hBeep))
                 MessageBeep(MB_ICONERROR);
+            if (err > lastErr)
+                flash_if_inactive();
             lastErr = err;
             InvalidateRect(hErr, nullptr, TRUE);
         }
@@ -944,6 +987,10 @@ struct MainWindow::Impl {
 
         lockWhileRunning = {hMB,  hMBud, hThr,      hThrUd, hStopErr, hCache, hRng,
                             hSet, hFpu,  hUnlocked, hLoops, hMinutes, hCover, hMaxLog};
+        tips = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, 0, 0,
+                               0, 0, wnd, nullptr, inst, nullptr);
+        if (tips)
+            SendMessageW(tips, TTM_SETMAXTIPWIDTH, 0, scale_px(280, dpi)); // long texts wrap
         if (!fit_window())
             return false;
         built = true;
