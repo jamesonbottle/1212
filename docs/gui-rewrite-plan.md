@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4-11, 13 done; 12 needs a Narrator check; 3, 14, 15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4-11, 13 done; 12 needs a Narrator check; 14 needs the manual checklist; 3, 15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -385,19 +385,26 @@ Theme, text-size and sleep handling have not been tried on a real machine. Chang
 
 ## 14. Tests
 
-- [ ] Pure-logic unit tests in `tests/` (also run on Linux): input validation, form to `Settings`, state machine and
+- [x] Pure-logic unit tests in `tests/` (also run on Linux): input validation, form to `Settings`, state machine and
       per-state display, UTF-8/UTF-16 conversion (non-ASCII, invalid sequence, empty), log writer failures. These files
       contain no Win32 headers and compile everywhere.
-- [ ] Windows CI job builds the GUI and runs the unit tests with `/WX`.
-- [ ] Smoke test on the Windows runner: GUI started with a hidden `--selftest` switch creates the window, runs a 5 s
+- [x] Windows CI job builds the GUI and runs the unit tests with `/WX`.
+- [x] Smoke test on the Windows runner: GUI started with a hidden `--selftest` switch creates the window, runs a 5 s
       quick suite on 64 MB, checks the result text via `GetWindowTextW`, exits with a code. Also proves the tab-control
       z-order problem is gone.
-- [ ] Manual checklist (`GUI_TEST.md`): 100/150/200 % scaling, two monitors with different scaling, keyboard only,
+- [x] Manual checklist (`docs/gui-test.md`): 100/150/200 % scaling, two monitors with different scaling, keyboard only,
       Narrator, high contrast, Stop, close during a run, logoff during a run, read-only exe folder, full disk, no
       privilege, a run with injected errors.
 - [ ] Sanitizers do not run for the Windows GUI; use Application Verifier and a debug-CRT leak check in the manual run.
 
 **Done when.** CI runs the smoke test on every push; the manual checklist has been done once on a real machine.
+
+**Status: automated part done; the manual checklist has not been run.** Changes:
+- `ddr5ramtest.exe --selftest` (hidden window, quick set on 64 MB, stopped after 5 s) checks the Tab order, the status,
+  tested size, error count and run text; exit 0 or 3, report in `%TEMP%\ddr5ramtest-selftest.txt`. The Windows CI job
+  runs it on every push. No message box is shown in this mode.
+- `tests/gui_text_tests.cpp` (Windows only, since the conversions call Win32); the other pure-logic tests already existed.
+- `docs/gui-test.md` is the manual checklist.
 
 ## 15. Build, packaging, docs
 

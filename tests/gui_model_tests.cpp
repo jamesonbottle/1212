@@ -412,3 +412,14 @@ TEST_CASE("gui_model.accessibility_texts") {
     CHECK((errors_text(0) == L"0"));
     CHECK((errors_text(3) == L"3 - errors found"));
 }
+
+// What the smoke test (--selftest) accepts as a good run (point 14).
+TEST_CASE("gui_model.selftest_verdict") {
+    using namespace ddr5::gui;
+    CHECK(selftest_failure(kStopped, L"64 MB", L"0", true).empty());
+    CHECK(selftest_failure(kFinished, L"64 MB", L"0", true).empty());
+    CHECK(!selftest_failure(kCouldNotStart, L"64 MB", L"0", true).empty());
+    CHECK(!selftest_failure(kStopped, kNotKnown, L"0", true).empty());
+    CHECK(!selftest_failure(kStopped, L"64 MB", errors_text(1), true).empty());
+    CHECK(!selftest_failure(kStopped, L"64 MB", L"0", false).empty());
+}

@@ -12,7 +12,10 @@ class MainWindow {
     struct Impl; // defined in gui_window.cpp
 
     // Registers the class, creates and shows the window. Returns nullptr (after showing a message) when that fails.
-    static std::unique_ptr<MainWindow> create(HINSTANCE inst, int show);
+    // With `selftest` the window stays hidden, drives one short run by itself, shows no message box and ends the
+    // program: exit code 0 passed, kExitSelftestFailed not (the reason is in kSelftestFile, gui_text.h).
+    static std::unique_ptr<MainWindow> create(HINSTANCE inst, int show, bool selftest = false);
+    static constexpr int kExitSelftestFailed = 3;
 
     // Joins the worker thread of a run that is still going (there is none once the window was closed normally).
     ~MainWindow();

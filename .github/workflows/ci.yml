@@ -88,3 +88,11 @@ jobs:
       - name: Unit tests
         shell: cmd
         run: build\unit_tests.exe
+      - name: GUI smoke test (hidden window, 5 s run on 64 MB)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $p = Start-Process -FilePath build\ddr5ramtest.exe -ArgumentList '--selftest' -PassThru -Wait
+          $report = Join-Path $env:TEMP 'ddr5ramtest-selftest.txt'
+          if (Test-Path $report) { Get-Content $report -TotalCount 40 } else { Write-Host 'no report written' }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "selftest failed, exit code $($p.ExitCode)" }

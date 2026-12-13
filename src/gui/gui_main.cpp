@@ -1,5 +1,6 @@
 // DDR5 RAM Test - Windows GUI entry point: CPU check, single instance, message loop. Everything else is in
 // gui_window.cpp (window), gui_run.cpp (run control), gui_model.h (rules), gui_text.cpp and gui_dpi.cpp (helpers).
+#include <cwchar>
 #include <memory>
 #include "engine/cpu_check.h"
 #include "gui/gui_text.h"
@@ -7,7 +8,7 @@
 
 namespace {
 
-// Exit codes of the program.
+// Exit codes of the program (the smoke test adds MainWindow::kExitSelftestFailed).
 constexpr int kExitOk = 0;
 constexpr int kExitWindowFailed = 1;   // the window could not be created (or the message loop failed)
 constexpr int kExitUnsupportedCpu = 2; // this CPU or OS cannot run the AVX2 code
@@ -38,7 +39,7 @@ void activate_running_copy() {
 } // namespace
 
 // Exit codes: see kExit* above.
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR commandLine, int show) {
     // From here on no DLL is looked for in the current directory. A failure changes nothing, so it is not checked.
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     // First, before anything else: the rest of the program is compiled for AVX2 and would crash on a CPU without it
@@ -51,15 +52,17 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     // closed after it). ERROR_ALREADY_EXISTS: a copy of this user session runs; ERROR_ACCESS_DENIED: the mutex exists
     // but belongs to another user, so a copy runs there. Any other failure to create it is not fatal: the program then
     // runs without the one-copy rule.
+    // The smoke test is hidden and may run next to a real copy, so the one-copy rule does not apply to it.
+    const bool selftest = commandLine && std::wcscmp(commandLine, ddr5::gui::kSelftestSwitch) == 0;
     SetLastError(0);
     const HandleGuard once(CreateMutexW(nullptr, FALSE, ddr5::gui::kOnceMutex));
     const DWORD onceErr = GetLastError();
-    if (onceErr == ERROR_ALREADY_EXISTS || (!once && onceErr == ERROR_ACCESS_DENIED)) {
+    if (!selftest && (onceErr == ERROR_ALREADY_EXISTS || (!once && onceErr == ERROR_ACCESS_DENIED))) {
         activate_running_copy();
         return kExitOk;
     }
 
-    const std::unique_ptr<ddr5::gui::MainWindow> window = ddr5::gui::MainWindow::create(inst, show);
+    const std::unique_ptr<ddr5::gui::MainWindow> window = ddr5::gui::MainWindow::create(inst, show, selftest);
     if (!window)
         return kExitWindowFailed;
 

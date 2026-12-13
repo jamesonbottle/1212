@@ -525,6 +525,23 @@ inline std::wstring large_pages_help(LargePageSupport support) {
     return kHelpAvailable;
 }
 
+// The smoke test (--selftest): a short run of the quick set on kSelftestMegabytes, stopped after a few seconds.
+inline constexpr u64 kSelftestMegabytes = 64;
+
+// What the window's texts must say after it; empty when they do, else what is wrong.
+inline std::string selftest_failure(std::wstring_view status, std::wstring_view tested, std::wstring_view errors,
+                                    bool hasOutput) {
+    if (status != kStopped && status != kFinished)
+        return "status is neither Stopped nor Finished";
+    if (tested != std::to_wstring(kSelftestMegabytes) + L" MB")
+        return "tested memory is not the size asked for";
+    if (errors != kZero)
+        return "error count is not 0";
+    if (!hasOutput)
+        return "the run wrote no text";
+    return std::string();
+}
+
 // Line ends as a Windows edit control and the clipboard want them.
 inline std::wstring to_crlf(std::wstring_view text) {
     std::wstring r;

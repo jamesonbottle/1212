@@ -8,6 +8,7 @@
 #include <cstring>
 #include <cwchar>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -36,6 +37,9 @@ namespace {
 
 const UINT kRunDone = WM_APP + 1; // the worker is done; lParam = RunDone*, owned by the receiver
 const UINT_PTR kTimerId = 1;
+const UINT_PTR kSelftestTimerId = 2;
+constexpr u64 kSelftestRunMs = 5000;     // the run is stopped after this long
+constexpr u64 kSelftestLimitMs = 120000; // the whole smoke test; then the program is ended
 // How long the end of the Windows session is held for the run to stop; Windows itself complains after 5 seconds.
 constexpr std::chrono::milliseconds kSessionEndWait{4000};
 const COLORREF kErrorRed = RGB(200, 0, 0); // the one custom colour: the error count while it is above zero
@@ -174,7 +178,11 @@ struct MainWindow::Impl {
          hOutput = nullptr, hCopy = nullptr, hLogPath = nullptr;
     std::filesystem::path logFile; // the file the log line names and the Open buttons use (empty: there is none)
     bool limitsFlagged = false;    // the Limits tab shows that a field on it needs fixing
-    HWND tips = nullptr;           // the tooltip control (none: the window works without tooltips)
+    bool selftest = false;         // hidden smoke test: no message boxes, ends by itself
+    int selftestStep = 0;
+    u64 selftestStart = 0;
+    int exitCode = 0;    // what PostQuitMessage gets
+    HWND tips = nullptr; // the tooltip control (none: the window works without tooltips)
     std::vector<HWND> lockWhileRunning;
     GuiRun run;
     double endT = 0;
@@ -751,10 +759,62 @@ struct MainWindow::Impl {
         }
     }
 
+    // Writes the smoke test's verdict (and what the window said) to the temp folder and closes the window.
+    void selftest_end(const std::string& failure) {
+        const std::filesystem::path file = std::filesystem::path(env_value(L"TEMP")) / kSelftestFile;
+        const auto utf8 = [](const std::wstring& s) {
+            std::string r(static_cast<size_t>(WideCharToMultiByte(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()),
+                                                                  nullptr, 0, nullptr, nullptr)),
+                          '\0');
+            WideCharToMultiByte(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), r.data(), static_cast<int>(r.size()),
+                                nullptr, nullptr);
+            return r;
+        };
+        std::ofstream(file) << (failure.empty() ? "passed" : "FAILED: " + failure)
+                            << "\nstatus: " << utf8(read_text(hTest)) << "\ntested: " << utf8(read_text(hTested))
+                            << "\nlocked: " << utf8(read_text(hLocked)) << "\nerrors: " << utf8(read_text(hErr))
+                            << "\n\n"
+                            << run.output();
+        exitCode = failure.empty() ? 0 : MainWindow::kExitSelftestFailed;
+        KillTimer(wnd, kSelftestTimerId);
+        DestroyWindow(wnd);
+    }
+
+    // One step of the smoke test, driven by its timer: fill the form, start, stop, check the window's texts.
+    void selftest_tick() {
+        const u64 now = GetTickCount64();
+        if (selftestStep == 0) {
+            // Tab order starts at the tab strip and goes on to the first field (nothing covers or reorders them)
+            if (GetWindow(wnd, GW_CHILD) != tab || GetNextDlgTabItem(wnd, tab, FALSE) != hMB) {
+                selftest_end("the tab order does not start with the tab strip and the Megabytes field");
+                return;
+            }
+            SetWindowTextW(hMB, std::to_wstring(kSelftestMegabytes).c_str()); // EN_CHANGE: a typed size
+            SendMessageW(hSet, CB_SETCURSEL, static_cast<WPARAM>(SuiteSet::Quick), 0);
+            SendMessageW(hUnlocked, BM_SETCHECK, BST_CHECKED, 0); // a build machine may refuse to lock memory
+            selftestStart = now;
+            selftestStep = 1;
+            SendMessageW(wnd, WM_COMMAND, MAKEWPARAM(ID_START, BN_CLICKED), reinterpret_cast<LPARAM>(hStart));
+            return;
+        }
+        if (now - selftestStart >= kSelftestLimitMs) // a wedged run: joining it could hang for ever
+            TerminateProcess(GetCurrentProcess(), MainWindow::kExitSelftestFailed);
+        if (run.busy()) {
+            if (selftestStep == 1 && now - selftestStart >= kSelftestRunMs) {
+                selftestStep = 2;
+                apply_gate(gate.on_stop_click(plat::now()));
+            }
+            return;
+        }
+        selftest_end(selftest_failure(read_text(hTest), read_text(hTested), read_text(hErr), !run.output().empty()));
+    }
+
     // run.start() could not create the Run or its worker thread (docs/fix-list.md F2).
     void abort_start(const std::string& why) {
         outcome = RunOutcome::CouldNotStart;
         refresh();
+        if (selftest)
+            return;
         const std::wstring msg = std::wstring(kCouldNotStartPrefix) + ansi_to_wide(why) + kCouldNotStartSuffix;
         MessageBoxW(wnd, msg.c_str(), kAppTitle, MB_OK | MB_ICONWARNING);
     }
@@ -874,7 +934,7 @@ struct MainWindow::Impl {
         refresh();
         // A box only for "could not start"; everything else is in the status line and the Output box. None while the
         // user is closing the window.
-        if (outcome != RunOutcome::CouldNotStart || closing)
+        if (outcome != RunOutcome::CouldNotStart || closing || selftest)
             return;
         std::wstring msg = utf8_to_wide(last);
         if (refused_for_unlocked_memory(last))
@@ -1018,6 +1078,8 @@ struct MainWindow::Impl {
                 return -1; // CreateWindowExW then fails and the program says so
             if (!SetTimer(h, kTimerId, 500, nullptr))
                 return -1;
+            if (selftest && !SetTimer(h, kSelftestTimerId, 200, nullptr))
+                return -1;
             return 0;
         case WM_SIZE:
             if (wp != SIZE_MINIMIZED)
@@ -1042,6 +1104,10 @@ struct MainWindow::Impl {
                 return static_cast<LRESULT>(MAKELONG(ID_START, DC_HASDEFID));
             return 0;
         case WM_TIMER:
+            if (wp == kSelftestTimerId) {
+                selftest_tick(); // may destroy the window
+                return 0;
+            }
             if (wp == kTimerId) {
                 const u64 now = GetTickCount64();
                 if (slept_between(lastTick, now))
@@ -1143,7 +1209,7 @@ struct MainWindow::Impl {
             run.close_log();
             for (MSG m{}; PeekMessageW(&m, h, kRunDone, kRunDone, PM_REMOVE);) // a result nobody will read any more
                 delete reinterpret_cast<RunDone*>(m.lParam);
-            PostQuitMessage(0);
+            PostQuitMessage(exitCode);
             return 0;
         }
         return DefWindowProcW(h, msg, wp, lp);
@@ -1174,7 +1240,7 @@ LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 MainWindow::MainWindow() = default;
 MainWindow::~MainWindow() = default;
 
-std::unique_ptr<MainWindow> MainWindow::create(HINSTANCE inst, int show) {
+std::unique_ptr<MainWindow> MainWindow::create(HINSTANCE inst, int show, bool selftest) {
     // Only the classes this window uses: tab, up-down, and the standard ones (button, edit, static, combo box).
     INITCOMMONCONTROLSEX icc{sizeof icc, ICC_TAB_CLASSES | ICC_UPDOWN_CLASS | ICC_STANDARD_CLASSES};
     if (!InitCommonControlsEx(&icc)) {
@@ -1185,6 +1251,7 @@ std::unique_ptr<MainWindow> MainWindow::create(HINSTANCE inst, int show) {
     std::unique_ptr<MainWindow> mw(new MainWindow());
     mw->impl_ = std::make_unique<Impl>();
     Impl& w = *mw->impl_;
+    w.selftest = selftest;
     w.inst = inst; // w.dpi is set from the window itself in WM_CREATE (build_ui)
 
     WNDCLASSEXW wc{};
@@ -1211,7 +1278,7 @@ std::unique_ptr<MainWindow> MainWindow::create(HINSTANCE inst, int show) {
         return nullptr;
     }
     apply_caption_style(hw, w.highContrast);
-    ShowWindow(hw, show);
+    ShowWindow(hw, selftest ? SW_HIDE : show);
     UpdateWindow(hw);
     return mw;
 }

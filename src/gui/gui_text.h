@@ -12,7 +12,9 @@ inline constexpr const wchar_t* kWindowClass = L"Ddr5RamTestWindow";
 // Global\ so that a copy in another user session (fast user switching, RDP) counts too
 inline constexpr const wchar_t* kOnceMutex = L"Global\\Ddr5RamTestSingleInstance";
 inline constexpr const wchar_t* kLogFileName = L"ddr5ramtest.log";
-inline constexpr const wchar_t* kLogFolderName = L"ddr5ramtest"; // under %LOCALAPPDATA%
+inline constexpr const wchar_t* kLogFolderName = L"ddr5ramtest";             // under %LOCALAPPDATA%
+inline constexpr const wchar_t* kSelftestSwitch = L"--selftest";             // hidden: the smoke test CI runs
+inline constexpr const wchar_t* kSelftestFile = L"ddr5ramtest-selftest.txt"; // in the temp folder
 
 // ---- window and boxes ----
 inline constexpr const wchar_t* kAppTitle = L"DDR5 RAM Test";

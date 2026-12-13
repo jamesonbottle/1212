@@ -178,6 +178,7 @@ set(UNIT_TEST_SOURCES
   tests/gui_log_tests.cpp
   tests/gui_model_tests.cpp
   tests/gui_run_tests.cpp
+  tests/gui_text_tests.cpp
   tests/line_diff_tests.cpp
   tests/order_tests.cpp
   tests/platform_tests.cpp
@@ -217,6 +218,7 @@ if(WIN32)
   target_link_options(ddr5ramtest PRIVATE /SUBSYSTEM:WINDOWS /MANIFEST:NO)   # the manifest is embedded by app.rc
   target_link_libraries(ddr5ramtest PRIVATE comctl32 user32 gdi32 advapi32 shell32) # shell32: ShellExecuteExW (Open log)
   list(APPEND EXES ddr5ramtest)
+  target_sources(unit_tests PRIVATE src/gui/gui_text.cpp) # tests/gui_text_tests.cpp
 endif()
 
 # The inject rule (see ddr5_cpucheck_inject above): fail the configure step if a program links both engines.
