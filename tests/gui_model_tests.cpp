@@ -423,3 +423,19 @@ TEST_CASE("gui_model.selftest_verdict") {
     CHECK(!selftest_failure(kStopped, L"64 MB", errors_text(1), true).empty());
     CHECK(!selftest_failure(kStopped, L"64 MB", L"0", false).empty());
 }
+
+// A long path is broken after separators so that all of it shows; nothing of it is lost.
+TEST_CASE("gui_model.wrap_path") {
+    using namespace ddr5::gui;
+    const auto upTo = [](std::size_t n) {
+        return [n](std::wstring_view s) {
+            return s.size() <= n;
+        };
+    };
+    CHECK((wrap_path(L"", upTo(10)) == L""));
+    CHECK((wrap_path(L"C:\\a\\b.log", upTo(20)) == L"C:\\a\\b.log"));
+    CHECK((wrap_path(L"C:\\users\\somebody\\b.log", upTo(12)) == L"C:\\users\\\nsomebody\\\nb.log"));
+    CHECK((wrap_path(L"/tmp/dir/file", upTo(9)) == L"/tmp/dir/\nfile"));
+    CHECK((wrap_path(L"abcdefgh", upTo(3)) == L"abc\ndef\ngh"));
+    CHECK((wrap_path(L"ab", upTo(0)) == L"a\nb")); // nothing fits: still ends
+}

@@ -5,6 +5,7 @@
 // comes back.
 #include <algorithm>
 #include <charconv>
+#include <functional>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -420,6 +421,26 @@ inline const wchar_t* outcome_text(RunOutcome outcome, const DoneInfo& d) {
         break;
     }
     return L"";
+}
+
+// A path broken into lines that each satisfy `fits`: a static control wraps at blanks only, and a path often has none.
+// A line ends after the last separator that still fits; a name too long for a line is cut where it stops fitting.
+inline std::wstring wrap_path(std::wstring_view path, const std::function<bool(std::wstring_view)>& fits) {
+    std::wstring out;
+    while (!path.empty() && !fits(path)) {
+        std::size_t n = 1; // at least one character per line, so this ends whatever `fits` says
+        while (n < path.size() && fits(path.substr(0, n + 1)))
+            ++n;
+        const std::size_t sep = path.substr(0, n).find_last_of(L"\\/");
+        if (sep != std::wstring_view::npos)
+            n = sep + 1;
+        out += path.substr(0, n);
+        path.remove_prefix(n);
+        if (!path.empty())
+            out += L'\n';
+    }
+    out += path;
+    return out;
 }
 
 // The line on the Output page that says where the log goes: the path, with a note when the usual folder was not

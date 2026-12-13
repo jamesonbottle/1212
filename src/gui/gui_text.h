@@ -54,8 +54,8 @@ inline constexpr const wchar_t* kCopy = L"C&opy to clipboard";
 inline constexpr const wchar_t* kOpenLog = L"Open &log";
 inline constexpr const wchar_t* kOpenLogFolder = L"Open log fol&der";
 // The line above those buttons: the file the log goes to (the path is put after the prefix).
-inline constexpr const wchar_t* kLogFilePrefix = L"Log file: ";
-inline constexpr const wchar_t* kLogFileInTemp = L" (the usual folder could not be used)";
+inline constexpr const wchar_t* kLogFilePrefix = L"Log file:\n";
+inline constexpr const wchar_t* kLogFileInTemp = L"\n(the usual folder could not be used)";
 inline constexpr const wchar_t* kLogFileNone = L"No log file could be opened: the text of the run is in this tab only.";
 inline constexpr const wchar_t* kNoLogToOpen = L"There is no log file to open yet. A test creates it when it starts.";
 inline constexpr const wchar_t* kOpenFailed = L"Windows could not open it.";

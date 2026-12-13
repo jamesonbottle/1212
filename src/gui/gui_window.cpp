@@ -177,8 +177,9 @@ struct MainWindow::Impl {
          hMaxLog = nullptr, hLimitHint = nullptr, hTested = nullptr, hLocked = nullptr, hLargePages = nullptr,
          hOutput = nullptr, hCopy = nullptr, hLogPath = nullptr;
     std::filesystem::path logFile; // the file the log line names and the Open buttons use (empty: there is none)
-    bool limitsFlagged = false;    // the Limits tab shows that a field on it needs fixing
-    bool selftest = false;         // hidden smoke test: no message boxes, ends by itself
+    LogPlace logPlaceShown = LogPlace::None;
+    bool limitsFlagged = false; // the Limits tab shows that a field on it needs fixing
+    bool selftest = false;      // hidden smoke test: no message boxes, ends by itself
     int selftestStep = 0;
     u64 selftestStart = 0;
     int exitCode = 0;    // what PostQuitMessage gets
@@ -352,6 +353,7 @@ struct MainWindow::Impl {
             style |= BS_DEFPUSHBUTTON | WS_TABSTOP | WS_GROUP; // Enter presses it (DM_GETDEFID below)
             break;
         case Kind::Note:
+        case Kind::Path:
         case Kind::Caution:
             style |= SS_LEFT | SS_NOPREFIX;
             break;
@@ -403,6 +405,8 @@ struct MainWindow::Impl {
         for (size_t i = 0; i < kControlCount; ++i)
             if (kControls[i].kind == Kind::Spin)
                 SendMessageW(hwnds[i], UDM_SETBUDDY, reinterpret_cast<WPARAM>(item(kControls[i].buddy)), 0);
+        if (hLogPath)
+            write_log_line(); // the width or the font may have changed
     }
 
     // Sizes the window so that its client area is exactly what the layout needs at the current DPI (the frame is
@@ -565,7 +569,27 @@ struct MainWindow::Impl {
     // test it is where the log will go; a test that starts says where it really went (the usual folder may not work).
     void show_log_file(LogPlace place, const std::filesystem::path& file) {
         logFile = file;
-        set_text(hLogPath, log_file_line(place, file.wstring()));
+        logPlaceShown = place;
+        write_log_line();
+    }
+
+    // The log line with the path wrapped to the control's width in the window font (again after every layout).
+    void write_log_line() {
+        std::wstring path = logFile.wstring();
+        RECT rc{};
+        HDC dc = GetClientRect(hLogPath, &rc) && rc.right > 0 ? GetDC(hLogPath) : nullptr;
+        if (dc) {
+            HGDIOBJ old = SelectObject(dc, font);
+            path = wrap_path(path, [&](std::wstring_view part) {
+                SIZE size{};
+                return !GetTextExtentPoint32W(dc, part.data(), static_cast<int>(part.size()), &size) ||
+                       size.cx <= rc.right;
+            });
+            if (old)
+                SelectObject(dc, old);
+            ReleaseDC(hLogPath, dc);
+        }
+        set_text(hLogPath, log_file_line(logPlaceShown, path));
     }
 
     // Opens a file or folder the way a double click does, and says whether Windows did it. A .log file may have no

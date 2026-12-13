@@ -74,6 +74,7 @@ enum class Kind {
     Combo,      // drop-down list
     Button,     // the Start button, over both columns
     Note,       // wrapped paragraph over both columns
+    Path,       // the log file line: a caption, a path wrapped by the window over several lines, a note
     Caution     // wrapped text of up to three lines over both columns (a warning, or a message under fields)
 };
 
@@ -130,6 +131,9 @@ constexpr Control button(int page, int row, int id, const wchar_t* text) {
 }
 constexpr Control note(int page, int row, const wchar_t* text) {
     return {0, Kind::Note, text, page, row, 0, 2, 1, 0};
+}
+constexpr Control path_text(int page, int row, int id) {
+    return {id, Kind::Path, L"", page, row, 0, 2, 1, 0};
 }
 constexpr Control caution(int page, int row, int id, const wchar_t* text) {
     return {id, Kind::Caution, text, page, row, 0, 2, 1, 0};
@@ -200,7 +204,7 @@ inline constexpr Control kControls[] = {
     // Output page
     label(3, 0, kLabelOutput),
     log_box(3, 1, ID_OUTPUT),
-    caution(3, 2, ID_LOGPATH, L""),
+    path_text(3, 2, ID_LOGPATH),
     push_button(3, 3, ID_COPY, kCopy),
     push_button(3, 4, ID_OPENLOG, kOpenLog),
     push_button(3, 5, ID_OPENLOGDIR, kOpenLogFolder),
@@ -261,7 +265,7 @@ inline int cell_dlu(Kind k) {
     case Kind::PushButton:
         return 14;
     case Kind::Log:
-        return 156; // with its label, the log line and three buttons, the Output page is no taller than the Testing
+        return 140; // with its label, the log line and three buttons, the Output page is no taller than the Testing
                     // page
     case Kind::Button:
         return 22;
@@ -269,6 +273,8 @@ inline int cell_dlu(Kind k) {
         return 24;
     case Kind::Note:
         return 80;
+    case Kind::Path:
+        return 40; // five lines
     case Kind::Tab:
     case Kind::Group:
         break;
