@@ -55,7 +55,8 @@ class GuiRun {
     bool wait_ended(std::chrono::milliseconds limit) const;
 
     // Adds a line of the front-end's own to the log and the output text. It takes the file lock and writes to the disk,
-    // so it waits if an engine thread is writing: the UI thread calls it only at the end of the Windows session.
+    // so it waits if an engine thread is writing: the UI thread calls it only for rare events (the
+    // end of the Windows session, sleep).
     void note(const std::string& line) { write_log(line + "\n"); }
 
     // UI thread, after the run reported its end: joins the worker and closes the log.

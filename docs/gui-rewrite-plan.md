@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4-11 done; 3 and 12-15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4-11, 13 done; 3, 12, 14, 15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -357,15 +357,24 @@ line, help box, a 256 MB run). Not run on a real machine. Changes:
 ## 13. Robustness against the system
 
 **Fix.**
-- [ ] No DLL loads by name from the current directory: `LoadLibraryExW(..., LOAD_LIBRARY_SEARCH_SYSTEM32)` (already so
+- [x] No DLL loads by name from the current directory: `LoadLibraryExW(..., LOAD_LIBRARY_SEARCH_SYSTEM32)` (already so
       for `dwmapi`; keep) and `SetDefaultDllDirectories` early.
-- [ ] `DwmSetWindowAttribute` through the import library where available, not a hand-made function pointer, unless a
+- [x] `DwmSetWindowAttribute` through the import library where available, not a hand-made function pointer, unless a
       Windows 10 build needs the dynamic path (check the minimum build).
-- [ ] Caption colour (maroon) is optional polish: failure ignored; skip in high-contrast mode; decide whether to keep.
-- [ ] `WM_SETTINGCHANGE` (theme, text size): re-create fonts, re-run layout.
-- [ ] `WM_POWERBROADCAST`/sleep: note in the result that the run was interrupted by sleep if the clock jumped.
+- [x] Caption colour (maroon) is optional polish: failure ignored; skip in high-contrast mode; decide whether to keep.
+- [x] `WM_SETTINGCHANGE` (theme, text size): re-create fonts, re-run layout.
+- [x] `WM_POWERBROADCAST`/sleep: note in the result that the run was interrupted by sleep if the clock jumped.
 
 **Done when.** None of these calls can fail program start.
+
+**Status: done.** Linux `tools/check.sh` passes; the window was cross-built with mingw-w64 and started under Wine.
+Theme, text-size and sleep handling have not been tried on a real machine. Changes:
+- `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` first in `wWinMain`.
+- `dwmapi` stays loaded by hand from System32: an import would be resolved before that call, from the program's folder
+  first. Caption colour kept; system colours in high-contrast mode, also when it is switched while running.
+- `WM_SETTINGCHANGE` re-creates fonts and layout when the message font changed.
+- Sleep: `PBT_APMSUSPEND`, or a gap of a minute between two timer ticks, adds a line to the log and output and
+  "(interrupted by sleep)" to the final status.
 
 ## 14. Tests
 

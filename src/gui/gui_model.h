@@ -56,6 +56,7 @@ struct DoneInfo {
     u64 errors = 0;
     bool logFailed = false; // a write to the log file failed (disk full...)
     bool stopRequested = false;
+    bool slept = false; // the computer went to sleep during the run
     LogPlace logPlace = LogPlace::Normal;
 };
 
@@ -443,8 +444,11 @@ inline UiView ui_view(const UiInput& in) {
     case UiState::Idle:
     case UiState::Done:
         v.startEnabled = in.formOk;
-        if (in.state == UiState::Done)
+        if (in.state == UiState::Done) {
             v.status = outcome_text(in.outcome, in.done);
+            if (in.done.slept && !v.status.empty())
+                v.status += kSleptSuffix;
+        }
         break;
     case UiState::Starting:
     case UiState::Running:
@@ -460,6 +464,13 @@ inline UiView ui_view(const UiInput& in) {
         break;
     }
     return v;
+}
+
+// The window's timer ticks twice a second while a run goes. A gap this long between two ticks (on a clock that counts
+// time asleep) means the computer slept or was suspended; Modern Standby does not always announce it.
+inline constexpr u64 kSleepGapMs = 60000;
+inline bool slept_between(u64 previousTickMs, u64 nowMs) {
+    return previousTickMs != 0 && nowMs > previousTickMs && nowMs - previousTickMs >= kSleepGapMs;
 }
 
 // The memory lines of the "Test status" box; "-" until the run has allocated its memory. Large pages that cannot be had

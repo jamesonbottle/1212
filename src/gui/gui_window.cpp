@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <cwchar>
 #include <filesystem>
 #include <string>
 #include <type_traits>
@@ -128,15 +129,20 @@ bool query_high_contrast() {
     return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON) != 0;
 }
 
-// The caption colour is polish: when any call fails it is ignored.
-void apply_caption_style(HWND h) {
+// The caption colour is polish: when any call fails it is ignored (attributes 34 to 36 need Windows 11). In
+// high-contrast mode the system's own colours are restored. dwmapi is loaded from System32 by hand: an import would be
+// resolved before SetDefaultDllDirectories runs, so from the program's own folder first.
+void apply_caption_style(HWND h, bool highContrast) {
     HMODULE dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!dwm)
         return; // System32 only: no DLL search-order hijack
     using Fn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
     Fn f = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(dwm, "DwmSetWindowAttribute")));
     if (f) {
-        const COLORREF cap = RGB(128, 0, 0), txt = RGB(255, 255, 255), brd = RGB(128, 0, 0);
+        const COLORREF systemColor = 0xFFFFFFFF; // DWMWA_COLOR_DEFAULT
+        const COLORREF cap = highContrast ? systemColor : RGB(128, 0, 0);
+        const COLORREF txt = highContrast ? systemColor : RGB(255, 255, 255);
+        const COLORREF brd = cap;
         f(h, 35, &cap, sizeof cap);
         f(h, 36, &txt, sizeof txt);
         f(h, 34, &brd, sizeof brd);
@@ -151,6 +157,7 @@ struct MainWindow::Impl {
     HINSTANCE inst = nullptr;
     HWND wnd = nullptr, tab = nullptr;
     Font ownedFont, ownedBigFont;
+    LOGFONTW fontSpec{};                     // the system's message font the fonts were made from
     HFONT font = nullptr, fontBig = nullptr; // in use: the owned ones, or a stock font when CreateFont failed
     int dpi = 96;
     Metrics metrics;           // dialog base units of `font` and the height of the tab strip (layout input)
@@ -172,6 +179,8 @@ struct MainWindow::Impl {
     double endT = 0;
     u64 lastErr = 0;
     bool stopRequested = false;
+    bool slept = false;                    // the computer slept during the current or last run
+    u64 lastTick = 0;                      // GetTickCount64 of the last timer tick (it counts time asleep)
     bool formOk = true;                    // every field is valid (Start is enabled only then)
     bool shutdownBlocked = false;          // a shutdown block reason is set (only while a run is going)
     RunOutcome outcome = RunOutcome::None; // of the last run
@@ -196,15 +205,23 @@ struct MainWindow::Impl {
         SetWindowTextW(h, t.c_str());
     }
 
-    // The message font of the system (usually Segoe UI 9 pt) at this DPI, or a larger one derived from it for the
-    // Start button. When the system gives nothing, the stock GUI font is used.
-    HFONT make_font(Font& owner, bool big) {
+    // The message font of the system (usually Segoe UI 9 pt) at this DPI; all zero when the system gives nothing.
+    LOGFONTW message_font_spec() const {
         LOGFONTW lf{};
         NONCLIENTMETRICSW ncm{};
         ncm.cbSize = sizeof ncm;
         if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof ncm, &ncm, 0, static_cast<UINT>(dpi)))
             lf = ncm.lfMessageFont;
         else if (GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof lf, &lf) == 0)
+            lf = LOGFONTW{};
+        return lf;
+    }
+
+    // That font, or a larger one derived from it for the Start button; the stock GUI font when none can be made.
+    HFONT make_font(Font& owner, bool big) {
+        fontSpec = message_font_spec();
+        LOGFONTW lf = fontSpec;
+        if (lf.lfHeight == 0)
             return static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
         if (big)
             lf.lfHeight = MulDiv(lf.lfHeight, 11, 9); // 9 pt -> 11 pt (the height is negative: character height)
@@ -413,17 +430,51 @@ struct MainWindow::Impl {
         dpi = newDpi;
         if (!built)
             return; // still in WM_CREATE: build_ui reads the DPI itself
-        apply_fonts();
         POINT corner{};
         if (suggested) {
             corner.x = suggested->left;
             corner.y = suggested->top;
         }
+        refit(suggested ? &corner : nullptr);
+    }
+
+    // New fonts for every control, and the window sized and laid out for them, its top-left at `corner` if given.
+    void refit(const POINT* corner) {
+        apply_fonts();
         // When fit_window fails the window keeps its size; the controls are laid out for the new font in any case. The
         // layout is also run here because an unchanged window size sends no WM_SIZE, while the fonts did change.
-        fit_window(suggested ? &corner : nullptr);
+        fit_window(corner);
         relayout();
         RedrawWindow(wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    }
+
+    // A theme, contrast or text setting changed. The fonts are made again only when the message font really changed
+    // (this message comes for many unrelated settings).
+    void on_setting_change() {
+        highContrast = query_high_contrast();
+        if (!built)
+            return;
+        apply_caption_style(wnd, highContrast);
+        InvalidateRect(hErr, nullptr, TRUE);
+        const LOGFONTW now = message_font_spec();
+        if (now.lfHeight == fontSpec.lfHeight && now.lfWeight == fontSpec.lfWeight &&
+            std::wcscmp(now.lfFaceName, fontSpec.lfFaceName) == 0)
+            return;
+        RECT rc{};
+        if (IsIconic(wnd) || !GetWindowRect(wnd, &rc))
+            refit(nullptr);
+        else {
+            const POINT corner{rc.left, rc.top};
+            refit(&corner);
+        }
+    }
+
+    // The computer slept during the run: said once, in the log, the output and the final status.
+    void mark_slept() {
+        if (!run.busy() || slept)
+            return;
+        slept = true;
+        run.note(kLogSlept);
     }
 
     // The run's counters, read once for everything that is shown from them.
@@ -434,6 +485,7 @@ struct MainWindow::Impl {
         d.errors = run.error_count();
         d.logFailed = run.log_failed();
         d.stopRequested = stopRequested;
+        d.slept = slept;
         d.logPlace = run.log_place();
         return d;
     }
@@ -694,6 +746,8 @@ struct MainWindow::Impl {
         std::string why;
         lastErr = 0;
         stopRequested = false;
+        slept = false;
+        lastTick = GetTickCount64();
         endT = 0;
         const auto post_done = [target](std::unique_ptr<RunDone>& done) {
             if (!PostMessageW(target, kRunDone, 0, reinterpret_cast<LPARAM>(done.get())))
@@ -942,6 +996,10 @@ struct MainWindow::Impl {
             return 0;
         case WM_TIMER:
             if (wp == kTimerId) {
+                const u64 now = GetTickCount64();
+                if (slept_between(lastTick, now))
+                    mark_slept();
+                lastTick = now;
                 if (const std::unique_ptr<RunDone> lost = run.take_undelivered())
                     handle_done(*lost); // may close the window
                 else
@@ -1010,10 +1068,12 @@ struct MainWindow::Impl {
         }
         case WM_SYSCOLORCHANGE:
         case WM_SETTINGCHANGE:
-            highContrast = query_high_contrast();
-            if (hErr)
-                InvalidateRect(hErr, nullptr, TRUE);
+            on_setting_change();
             return DefWindowProcW(h, msg, wp, lp);
+        case WM_POWERBROADCAST:
+            if (wp == PBT_APMSUSPEND)
+                mark_slept();
+            return TRUE;
         case WM_CLOSE:
             apply_gate(gate.on_close(plat::now()));
             if (gate.running()) {
@@ -1103,7 +1163,7 @@ std::unique_ptr<MainWindow> MainWindow::create(HINSTANCE inst, int show) {
         MessageBoxW(nullptr, kWindowFailed, kAppTitle, MB_OK | MB_ICONERROR);
         return nullptr;
     }
-    apply_caption_style(hw);
+    apply_caption_style(hw, w.highContrast);
     ShowWindow(hw, show);
     UpdateWindow(hw);
     return mw;

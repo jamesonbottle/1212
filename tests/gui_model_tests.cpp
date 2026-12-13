@@ -387,3 +387,19 @@ TEST_CASE("gui_model.large_pages") {
     CHECK((large_pages_help(S::Available).find(L"secpol.msc") == std::wstring::npos));
     CHECK((large_pages_help(S::Unsupported) == kHelpUnsupported));
 }
+
+// A run that slept through part of itself says so (point 13).
+TEST_CASE("gui_model.sleep") {
+    using namespace ddr5::gui;
+    CHECK(!slept_between(0, 1000000)); // no earlier tick
+    CHECK(!slept_between(1000, 1500)); // a normal tick
+    CHECK(!slept_between(1000, 1000 + kSleepGapMs - 1));
+    CHECK(slept_between(1000, 1000 + kSleepGapMs));
+    UiInput in;
+    in.state = UiState::Done;
+    in.outcome = RunOutcome::Finished;
+    in.done.slept = true;
+    CHECK((ui_view(in).status == std::wstring(kFinished) + kSleptSuffix));
+    in.done.slept = false;
+    CHECK((ui_view(in).status == std::wstring(kFinished)));
+}

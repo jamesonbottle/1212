@@ -39,6 +39,8 @@ void activate_running_copy() {
 
 // Exit codes: see kExit* above.
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
+    // From here on no DLL is looked for in the current directory. A failure changes nothing, so it is not checked.
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     // First, before anything else: the rest of the program is compiled for AVX2 and would crash on a CPU without it
     if (const ddr5::Avx2Status avx = ddr5::avx2_status(); avx != ddr5::Avx2Status::Ok) {
         const std::wstring text = ddr5::gui::utf8_to_wide(ddr5::avx2_message(avx));
