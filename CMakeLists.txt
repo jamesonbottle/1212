@@ -154,6 +154,11 @@ target_link_libraries(ddr5engine PUBLIC ddr5_flags ddr5_cpucheck)
 add_library(ddr5engine_inject STATIC ${ENGINE_SOURCES} src/engine/inject.cpp)
 target_include_directories(ddr5engine_inject PUBLIC src "${DDR5_GENERATED_DIR}")
 target_link_libraries(ddr5engine_inject PUBLIC ddr5_flags ddr5_cpucheck_inject)
+if(WIN32)
+  # platform_win.cpp: the lock-pages privilege (OpenProcessToken and friends)
+  target_link_libraries(ddr5engine PUBLIC advapi32)
+  target_link_libraries(ddr5engine_inject PUBLIC advapi32)
+endif()
 target_compile_definitions(ddr5engine_inject PUBLIC DDR5TEST_INJECT) # PUBLIC on purpose, see the rule above
 
 add_executable(ddr5test_cli src/cli/main_cli.cpp)

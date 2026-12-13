@@ -111,6 +111,32 @@ it already holds; the reader verifies that chunk, so any mismatch is a real erro
 a rewrite. Loads and stores are plain and unsynchronised on purpose, to create concurrent traffic on the same rows.
 ThreadSanitizer flags them; `tools/selftest.sh` skips them under `SAN=thread`.
 
+## Windows GUI
+
+`ddr5ramtest.exe`, four tabs. No settings are saved: every start shows the defaults.
+
+| Tab | Contents |
+| --- | --- |
+| Testing | Megabytes (empty = automatic), Threads (empty = all usable CPUs), beep and stop on error, status, Start/Stop. |
+| Advanced | CPU cache mode, RNG, full or quick set, FPU stress, **Allow unlocked memory** (off by default), large pages help. |
+| Limits | Loops, minutes, coverage percent (empty or 0 = until stopped), error reports written (empty = 200, 0 = all). |
+| Output | Text of the run, copy to clipboard, the log file in use, open the log or its folder. |
+
+A number that is not valid is never changed or clamped: the line under the field gives the range and Start is disabled.
+
+The status line ends as **Finished** (no errors), **Stopped**, **Stopped (errors found)**, **Errors found - ...** (says
+where the log is), **Could not start** or **Internal error**; "(interrupted by sleep)" is added when the computer slept.
+
+The log is `%LOCALAPPDATA%\ddr5ramtest\ddr5ramtest.log` (appended), or `%TEMP%\ddr5ramtest.log` when that cannot be
+opened.
+
+Large pages need the "Lock pages in memory" right: run `secpol.msc` (not in Windows Home), Local Policies, User Rights
+Assignment, add your account, sign out and in. With an administrator account also use "Run as administrator". The test
+works without them.
+
+`ddr5ramtest.exe --selftest` is the smoke test CI runs (hidden window, short run, exit code 0 or 3). Manual checks:
+`docs/gui-test.md`.
+
 ## Tests
 
 ```sh
@@ -155,7 +181,7 @@ both).
 | `src/cli/` | Console front-end. |
 | `tests/` | Unit tests, one file per source module. |
 | `tools/` | `check.sh`, `selftest.sh`, `inject_checks.sh`, `report.sh`, `format.sh`, `ci_failures.sh`, `flush_order_bench.cpp`. |
-| `docs/` | `fix-list.md` (review findings, with open items), `gui-rewrite-plan.md` (GUI plan, with open items). |
+| `docs/` | `fix-list.md` (review findings, with open items), `gui-rewrite-plan.md` (GUI plan), `gui-test.md`. |
 | `third_party/` | doctest (vendored, unmodified). |
 | `CHANGELOG.md` | Changes by release. |
 | `build.bat` | Windows build. |

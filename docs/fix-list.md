@@ -181,13 +181,15 @@ full `tools/selftest.sh` pass; strict build 0 warnings.
 
 ## 11. GUI problems
 
-- After an internal error the status line says "Finished" [medium]
-- GUI never shows the memory size really tested or whether it was locked [medium]
-- Manual input silently clamped; parsed with `_wtoi`/`_wtoi64` [low]
-- Narrow-to-wide string widening wrong for non-ASCII text [low]
-- DPI: system-aware only, blurry on mixed-DPI monitors [low]
-- Shutdown/logoff and second Ctrl-C not handled defensively [low]
-- Small cleanups (fonts, manifest OS list) [trivial]
+Fixed by the GUI rewrite (`gui-rewrite-plan.md`); on Windows only the CI build and smoke test have run.
+
+- [x] After an internal error the status line says "Finished" [medium] (1df64d0)
+- [x] GUI never shows the memory size really tested or whether it was locked [medium] (1df64d0)
+- [x] Manual input silently clamped; parsed with `_wtoi`/`_wtoi64` [low] (794c391)
+- [x] Narrow-to-wide string widening wrong for non-ASCII text [low] (2cde9fc)
+- [x] DPI: system-aware only, blurry on mixed-DPI monitors [low] (14af46c)
+- [x] Shutdown/logoff and second Ctrl-C not handled defensively [low] (6479d51; no console Ctrl-C in a GUI program)
+- [x] Small cleanups (fonts, manifest OS list) [trivial] (9aee406, b1eca62)
 
 ## Not reviewed (open)
 

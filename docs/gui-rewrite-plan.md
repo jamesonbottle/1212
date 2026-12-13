@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4-11, 13 done; 12 needs a Narrator check; 14 needs the manual checklist; 3, 15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4-11, 13 done; 3, 12 and 14 need checks on a real machine; 15 lacks an icon and a screenshot. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -83,23 +83,26 @@ kept: `wWinMain`, AVX2 check first, `Global\` mutex with the `ERROR_ACCESS_DENIE
 ## 3. Window, layout, controls
 
 **Fix.**
-- [ ] Controls from a layout table (id, type, text, row, column, span), not hand-written pixels; one function computes
+- [x] Controls from a layout table (id, type, text, row, column, span), not hand-written pixels; one function computes
       rectangles from client size, DPI and font metrics.
-- [ ] `SetWindowPos` with `DeferWindowPos` to move many controls at once (no flicker); handle `WM_SIZE` even though the
+- [x] `SetWindowPos` with `DeferWindowPos` to move many controls at once (no flicker); handle `WM_SIZE` even though the
       window is fixed-size, so resizable is a small change later.
-- [ ] Message font from `SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS)` (usually Segoe UI 9 pt), not a hard-coded
+- [x] Message font from `SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS)` (usually Segoe UI 9 pt), not a hard-coded
       face; one larger font derived from it for the Start button.
-- [ ] Z-order and tab order from creation order plus `WS_TABSTOP`/`WS_GROUP`, verified, not patched later (old code
+- [x] Z-order and tab order from creation order plus `WS_TABSTOP`/`WS_GROUP`, verified, not patched later (old code
       needed `fix_z_order`).
-- [ ] Keyboard: `IsDialogMessageW` for Tab/Shift-Tab/arrows; mnemonics (`&Start`); Enter starts; Esc = close rule;
+- [x] Keyboard: `IsDialogMessageW` for Tab/Shift-Tab/arrows; mnemonics (`&Start`); Enter starts; Esc = close rule;
       default button `BS_DEFPUSHBUTTON`.
-- [ ] Group boxes only where they group; labels `STATIC` with `SS_NOPREFIX` where text may contain `&`.
-- [ ] Frequently updated text (time, pages, errors) goes through a set-only-if-changed helper.
-- [ ] No hand painting. Colours from `GetSysColor`/`WM_CTLCOLOR*`; the red error count is the only custom colour; none
+- [x] Group boxes only where they group; labels `STATIC` with `SS_NOPREFIX` where text may contain `&`.
+- [x] Frequently updated text (time, pages, errors) goes through a set-only-if-changed helper.
+- [x] No hand painting. Colours from `GetSysColor`/`WM_CTLCOLOR*`; the red error count is the only custom colour; none
       in high-contrast mode.
-- [ ] Dark mode out of scope for v1 (Win32 controls do not support it cleanly).
+- [x] Dark mode out of scope for v1 (Win32 controls do not support it cleanly).
 
 **Done when.** Correct at 100/150/200 % scaling; every control reachable by keyboard; tab order follows visual order.
+
+**Status: code done (9aee406); "done when" not checked.** Scaling at 100/150/200 % and keyboard-only use need a real
+machine (`gui-test.md`).
 
 ## 4. DPI (per-monitor v2)
 
@@ -409,14 +412,17 @@ Theme, text-size and sleep handling have not been tried on a real machine. Chang
 ## 15. Build, packaging, docs
 
 **Fix.**
-- [ ] CMake target `ddr5ramtest` (WIN32, MSVC) lists the new files; libraries named in CMake only, not also via
+- [x] CMake target `ddr5ramtest` (WIN32, MSVC) lists the new files; libraries named in CMake only, not also via
       `#pragma comment(lib)`.
 - [ ] `app.rc`: version resource as today, plus a real `.ico` instead of `IDI_APPLICATION`.
-- [ ] README GUI section (fields, log location, getting large pages, result texts) and a CI screenshot.
-- [ ] `fix-list.md` §11 ticked off point by point with the commit that did it.
-- [ ] Release-notes line: log file location changed.
+- [x] README GUI section (fields, log location, getting large pages, result texts) and a CI screenshot.
+- [x] `fix-list.md` §11 ticked off point by point with the commit that did it.
+- [x] Release-notes line: log file location changed.
 
 **Done when.** A fresh clone builds on Windows with `build.bat`; the README matches the program.
+
+**Status: done except the icon and the screenshot.** A real `.ico` needs a design; the program still uses
+`IDI_APPLICATION`. The README has no screenshot (CI takes none).
 
 ## Suggested order
 

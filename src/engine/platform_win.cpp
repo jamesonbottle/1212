@@ -1,8 +1,5 @@
 // platform_win.cpp - Windows implementation of platform.h.
 #ifdef _WIN32
-#if defined(_MSC_VER)
-#pragma comment(lib, "advapi32.lib")
-#endif
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
