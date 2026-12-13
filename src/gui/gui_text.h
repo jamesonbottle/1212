@@ -17,6 +17,7 @@ inline constexpr const wchar_t* kLogFileName = L"ddr5ramtest.log";
 inline constexpr const wchar_t* kAppTitle = L"DDR5 RAM Test";
 inline constexpr const wchar_t* kAlreadyRunning =
     L"DDR5 RAM Test is already running (in another user session, or as another user).";
+inline constexpr const wchar_t* kCopyFailed = L"The clipboard could not be written.";
 inline constexpr const wchar_t* kWindowFailed = L"The window could not be created.";
 inline constexpr const wchar_t* kCouldNotStartPrefix = L"The test could not start (";
 inline constexpr const wchar_t* kCouldNotStartSuffix = L").";
@@ -28,11 +29,13 @@ inline constexpr const wchar_t* kUnlockedRefused =
 // ---- tabs, groups and labels ----
 // An & in a caption marks its Alt+letter key (a label moves focus to the field after it). Each letter is used once
 // in the window: S (Start/Stop), M, R, B, E on the Testing page; C, G, T, F, U on the Advanced page; P, N, V, W on the
-// Limits page; Q (Force quit).
+// Limits page; O (Copy) on the Output page; Q (Force quit).
 inline constexpr const wchar_t* kTabTesting = L"Testing";
 inline constexpr const wchar_t* kTabAdvanced = L"Advanced";
 inline constexpr const wchar_t* kTabLimits = L"Limits";
-inline constexpr const wchar_t* kTabLimitsError = L"Limits (error)"; // a field on that page needs fixing
+inline constexpr const wchar_t* kTabLimitsError = L"Limits (!)"; // a field on that page needs fixing
+inline constexpr const wchar_t* kTabOutput = L"Output";
+inline constexpr const wchar_t* kCopy = L"C&opy to clipboard";
 inline constexpr const wchar_t* kGroupSystem = L"System status";
 inline constexpr const wchar_t* kGroupSettings = L"Test settings";
 inline constexpr const wchar_t* kGroupStatus = L"Test status";
@@ -44,6 +47,12 @@ inline constexpr const wchar_t* kLabelTotal = L"Total memory:";
 inline constexpr const wchar_t* kLabelFree = L"Free memory:";
 inline constexpr const wchar_t* kLabelMegabytes = L"&Megabytes:";
 inline constexpr const wchar_t* kLabelThreads = L"Th&reads:";
+inline constexpr const wchar_t* kLabelTested = L"Tested memory:";
+inline constexpr const wchar_t* kLabelLocked = L"Memory locked:";
+inline constexpr const wchar_t* kLabelLargePages = L"Large pages:";
+inline constexpr const wchar_t* kNotKnown = L"-";
+inline constexpr const wchar_t* kYes = L"yes";
+inline constexpr const wchar_t* kNo = L"no";
 inline constexpr const wchar_t* kLabelDuration = L"Duration:";
 inline constexpr const wchar_t* kLabelPages = L"Pages verified:";
 inline constexpr const wchar_t* kLabelErrors = L"Error count:";
@@ -102,13 +111,14 @@ inline constexpr const wchar_t* kStuck = L"Stuck? Force quit ends the program";
 inline constexpr const wchar_t* kAllocating = L"Allocating memory...";
 inline constexpr const wchar_t* kFinished = L"Finished";
 inline constexpr const wchar_t* kStopped = L"Stopped";
-inline constexpr const wchar_t* kCouldNotRun = L"Could not run";
+inline constexpr const wchar_t* kCouldNotStart = L"Could not start";
+inline constexpr const wchar_t* kInternalError = L"Internal error - see the Output tab";
+inline constexpr const wchar_t* kInternalErrorWithErrors = L"Internal error (errors found)";
 inline constexpr const wchar_t* kStoppedWithErrors = L"Stopped (errors found)";
 inline constexpr const wchar_t* kErrorsSeeLog = L"Errors found - see ddr5ramtest.log";
 inline constexpr const wchar_t* kErrorsLogInTemp = L"Errors found - log is in %TEMP%";
 inline constexpr const wchar_t* kErrorsNoLog = L"Errors found (no log file could be written)";
-inline constexpr const wchar_t* kErrorsLogIncomplete =
-    L"Errors found - the log file could not be written completely (disk full?)";
+inline constexpr const wchar_t* kErrorsLogIncomplete = L"Errors found - log file incomplete (disk full?)";
 inline constexpr const wchar_t* kZeroDuration = L"0:00:00:00";
 inline constexpr const wchar_t* kZeroPercent = L"0 %";
 inline constexpr const wchar_t* kZeroPercentDecimal = L"0.0 %";

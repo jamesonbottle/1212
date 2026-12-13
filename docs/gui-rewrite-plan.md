@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4, 5, 6 done; 3 and 7-15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4, 5, 6, 7 done; 3 and 8-15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -192,7 +192,7 @@ Windows `/W4 /w44365 /WX` incl. GUI link): all passed on commit 41d9c9b. Not run
 - Third tab **Limits**: Loops, Minutes, Coverage % (run stops by itself, counts as finished; empty or 0 = until
   stopped), Errors written (`maxLog`; empty = 200, 0 = all). Maxima: 1,000,000 loops, 10,000,000 minutes, 100 %,
   1,000,000 errors. Checked like the point-5 fields; the line under them names the first wrong field, and since Start is
-  on the Testing page the tab caption becomes "Limits (error)". A third tab instead of more Advanced rows keeps the window
+  on the Testing page the tab caption becomes "Limits (!)". A third tab instead of more Advanced rows keeps the window
   short enough for small screens.
 - CLI-only options: see "Done when".
 - No settings saved; defaults at every start.
@@ -203,22 +203,34 @@ Windows `/W4 /w44365 /WX` incl. GUI link): all passed on commit 41d9c9b. Not run
 **Problem.** After an internal error the status says "Finished"; tested size and lock state never shown.
 
 **Fix.**
-- [ ] State machine in `gui_model.h`: `Idle -> Starting -> Running -> Stopping -> Done(result)`; every button, field and
+- [x] State machine in `gui_model.h`: `Idle -> Starting -> Running -> Stopping -> Done(result)`; every button, field and
       text derived from the state in one function.
-- [ ] Result from the `run_suite` exit code, shown exactly: 0 finished, 1 errors found, 2 could not start, 3 internal
+- [x] Result from the `run_suite` exit code, shown exactly: 0 finished, 1 errors found, 2 could not start, 3 internal
       error, 4 stopped. "Finished" only for 0. A user stop is "Stopped", never "Finished".
-- [ ] Engine result struct (exit code, tested bytes, memory locked y/n, large pages y/n, last message) returned next to
+- [x] Engine result struct (exit code, tested bytes, memory locked y/n, large pages y/n, last message) returned next to
       the exit code; the CLI can use it too. (Prerequisite change in `suite.cpp`/`suite.h`.)
-- [ ] "Test status" box shows: tested memory (MB actually allocated, may be below requested), locked/not locked, large
+- [x] "Test status" box shows: tested memory (MB actually allocated, may be below requested), locked/not locked, large
       pages, current test name, time, pages verified, error count.
-- [ ] Engine error text in a read-only multi-line edit control (selectable, copyable), not only a message box; message
+- [x] Engine error text in a read-only multi-line edit control (selectable, copyable), not only a message box; message
       box only for "could not start".
-- [ ] Copy-to-clipboard button for the full result text.
-- [ ] Exception in the worker is caught, becomes "Internal error" with the message, never ends the process silently.
-- [ ] Start button toggles Start / Stop / Force quit, driven only by the state machine and the existing `StopGate`.
+- [x] Copy-to-clipboard button for the full result text.
+- [x] Exception in the worker is caught, becomes "Internal error" with the message, never ends the process silently.
+- [x] Start button toggles Start / Stop / Force quit, driven only by the state machine and the existing `StopGate`.
 
 **Done when.** Exit codes 0-4 and a thrown exception each show their own correct text; tested size and lock state always
 visible.
+
+**Status: done.** Linux `tools/check.sh` passes. The window was also cross-built with mingw-w64 and run under Wine
+(start, stop, close during a run, Output tab, Tab key); not yet built with MSVC or run on a real machine. Changes:
+- `gui_model.h`: `UiState`, `RunOutcome`, `outcome_of`, `ui_view` decide Start/Stop/Force quit, the locked fields and
+  the status line; unit-tested (`gui_model.run_state`). A stop asked for by the user that cuts the allocation short
+  (engine exit 2) shows "Stopped", with no message box.
+- No separate engine result struct: `Run::Status` gained `locked` and `largePages`, which with `regionBytes` stay
+  readable after the run; the exit code and the last message were already with the front-end.
+- "Test status" box: tested memory, memory locked, large pages ("-" until the memory is allocated).
+- Fourth tab **Output**: read-only text of the run (newest 64 KB; the log file has all of it) and **Copy to clipboard**.
+- Fixed: the timer put "Finished" back over "Could not run"; group boxes had unpainted (black under Wine) interiors
+  because of `WS_CLIPCHILDREN`. The window is wider (176 dialog units) so that four tabs fit.
 
 ## 8. Worker thread and messages
 

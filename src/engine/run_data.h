@@ -56,6 +56,9 @@ inline thread_local u64 t_vcount = 0;
 struct Layout {
     u8* region = nullptr;
     std::atomic<u64> regionBytes{0};
+    // How the region was obtained; both are written before regionBytes is published, so read them after it.
+    std::atomic<bool> locked{false};
+    std::atomic<bool> largePages{false};
     int T = 1;                 // worker threads
     std::vector<Chunk> chunks; // one per thread
 };

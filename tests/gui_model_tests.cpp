@@ -300,3 +300,67 @@ TEST_CASE("gui_model.gui_input") {
     s = settings_from_form(f, sys);
     CHECK_MESSAGE((s.threads == cpus && s.megabytes >= 64), "an invalid field counts as automatic");
 }
+
+// The run's state machine: what an exit code means, which state follows, and what the window shows in it.
+TEST_CASE("gui_model.run_state") {
+    using namespace ddr5::gui;
+    CHECK(outcome_of(0, false) == RunOutcome::Finished);
+    CHECK(outcome_of(1, false) == RunOutcome::ErrorsFound);
+    CHECK(outcome_of(2, false) == RunOutcome::CouldNotStart);
+    CHECK(outcome_of(3, false) == RunOutcome::InternalError);
+    CHECK(outcome_of(ddr5::kExitIncomplete, true) == RunOutcome::Stopped);
+    CHECK(outcome_of(99, false) == RunOutcome::InternalError);
+    // a stop the user asked for is never "finished"; errors and internal errors still win over it
+    CHECK(outcome_of(0, true) == RunOutcome::Stopped);
+    CHECK(outcome_of(2, true) == RunOutcome::Stopped);
+    CHECK(outcome_of(1, true) == RunOutcome::ErrorsFound);
+    CHECK(outcome_of(3, true) == RunOutcome::InternalError);
+
+    CHECK(ui_state(false, false, false, RunOutcome::None) == UiState::Idle);
+    CHECK(ui_state(true, false, false, RunOutcome::None) == UiState::Starting);
+    CHECK(ui_state(true, false, true, RunOutcome::None) == UiState::Running);
+    CHECK(ui_state(true, true, true, RunOutcome::None) == UiState::Stopping);
+    CHECK(ui_state(false, false, true, RunOutcome::Finished) == UiState::Done);
+
+    // only "finished" says so
+    for (const RunOutcome o :
+         {RunOutcome::ErrorsFound, RunOutcome::CouldNotStart, RunOutcome::InternalError, RunOutcome::Stopped})
+        CHECK((std::wstring(outcome_text(o, DoneInfo{})) != kFinished));
+    CHECK((std::wstring(outcome_text(RunOutcome::InternalError, DoneInfo{})) == kInternalError));
+    DoneInfo d;
+    d.errors = 3;
+    CHECK((std::wstring(outcome_text(RunOutcome::ErrorsFound, d)) == kErrorsSeeLog));
+    d.logPlace = LogPlace::None;
+    CHECK((std::wstring(outcome_text(RunOutcome::ErrorsFound, d)) == kErrorsNoLog));
+    d.stopRequested = true;
+    CHECK((std::wstring(outcome_text(RunOutcome::ErrorsFound, d)) == kStoppedWithErrors));
+    d.logFailed = true;
+    CHECK((std::wstring(outcome_text(RunOutcome::ErrorsFound, d)) == kErrorsLogIncomplete));
+
+    UiInput in;
+    in.formOk = false;
+    CHECK(!ui_view(in).startEnabled);
+    CHECK(ui_view(in).fieldsEnabled);
+    in.state = UiState::Running;
+    in.testName = L"march";
+    UiView v = ui_view(in);
+    CHECK((!v.fieldsEnabled && v.startEnabled && v.startText == std::wstring(kStop) && v.status == L"march"));
+    in.state = UiState::Stopping;
+    CHECK(!ui_view(in).startEnabled);
+    in.forceOffered = true;
+    v = ui_view(in);
+    CHECK((v.startEnabled && v.startText == std::wstring(kForceQuit) && v.status == kStuck));
+
+    CHECK((memory_view(0, true, true).tested == kNotKnown));
+    const MemoryView m = memory_view(3ull << 30, true, false);
+    CHECK((m.tested == L"3072 MB" && m.locked == kYes && m.largePages == kNo));
+
+    CHECK((to_crlf(L"a\nb\r\nc") == L"a\r\nb\r\nc"));
+    ResultFields f;
+    f.status = kFinished;
+    f.memory = m;
+    const std::wstring text = result_text(f, L"engine line\n");
+    CHECK((text.find(L"Finished\r\n") != std::wstring::npos));
+    CHECK((text.find(L"3072 MB\r\n") != std::wstring::npos));
+    CHECK((text.find(L"\r\n\r\nengine line\r\n") != std::wstring::npos));
+}

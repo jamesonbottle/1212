@@ -45,31 +45,39 @@ enum ControlId : int {
     ID_MINUTES,
     ID_COVER,
     ID_MAXLOG,
-    ID_LIMITHINT // the lines under the four fields of the Limits page
+    ID_LIMITHINT, // the lines under the four fields of the Limits page
+    ID_TESTED,
+    ID_LOCKED,
+    ID_LARGEPAGES,
+    ID_OUTPUT,
+    ID_COPY
 };
 
 namespace layout {
 
 enum class Kind {
-    Tab,    // the tab strip (only the strip: the pages are drawn by the window, so no control covers another)
-    Group,  // group box around `rowSpan` rows; not a tab stop
-    Label,  // fixed caption, may carry a mnemonic (&)
-    Value,  // text that changes, right aligned
-    Status, // text that changes, left aligned, cut with "..."
-    Edit,   // number field
-    Spin,   // up-down control; it is placed by its buddy edit, not by the layout
-    Check,  // check box over both columns
-    Combo,  // drop-down list
-    Button, // the Start button, over both columns
-    Note,   // wrapped paragraph over both columns
-    Caution // wrapped text of up to three lines over both columns (a warning, or a message under fields)
+    Tab,        // the tab strip (only the strip: the pages are drawn by the window, so no control covers another)
+    Group,      // group box around `rowSpan` rows; not a tab stop
+    Label,      // fixed caption, may carry a mnemonic (&)
+    Value,      // text that changes, right aligned
+    Status,     // text that changes, left aligned, cut with "..."
+    Message,    // text that changes, up to two lines over both columns (the state of the run)
+    Log,        // read-only multi-line text over both columns (selectable)
+    PushButton, // an ordinary button over both columns
+    Edit,       // number field
+    Spin,       // up-down control; it is placed by its buddy edit, not by the layout
+    Check,      // check box over both columns
+    Combo,      // drop-down list
+    Button,     // the Start button, over both columns
+    Note,       // wrapped paragraph over both columns
+    Caution     // wrapped text of up to three lines over both columns (a warning, or a message under fields)
 };
 
 struct Control {
     int id;
     Kind kind;
     const wchar_t* text; // caption; nullptr or L"" when there is none
-    int page;            // -1: always visible (the tab strip), else the page of the tab strip (0, 1, 2)
+    int page;            // -1: always visible (the tab strip), else the page of the tab strip (0 to 3)
     int row;             // row within the page; a Group names the first row inside it
     int col;             // 0 = label column, 1 = field column
     int colSpan;         // 1 or 2 (2: over both columns)
@@ -91,6 +99,15 @@ constexpr Control value(int page, int row, int id, const wchar_t* text) {
 }
 constexpr Control status(int page, int row, int id) {
     return {id, Kind::Status, L"", page, row, 0, 2, 1, 0};
+}
+constexpr Control message(int page, int row, int id) {
+    return {id, Kind::Message, L"", page, row, 0, 2, 1, 0};
+}
+constexpr Control log_box(int page, int row, int id) {
+    return {id, Kind::Log, L"", page, row, 0, 2, 1, 0};
+}
+constexpr Control push_button(int page, int row, int id, const wchar_t* text) {
+    return {id, Kind::PushButton, text, page, row, 0, 2, 1, 0};
 }
 constexpr Control edit(int page, int row, int id) {
     return {id, Kind::Edit, nullptr, page, row, 1, 1, 1, 0};
@@ -135,15 +152,21 @@ inline constexpr Control kControls[] = {
     status(0, 5, ID_THRHINT),
     check(0, 6, ID_BEEP, kCheckBeep),
     check(0, 7, ID_STOPERR, kCheckStopOnError),
-    group(0, 8, 4, kGroupStatus),
-    label(0, 8, kLabelDuration),
-    value(0, 8, ID_DUR, kZeroDuration),
-    label(0, 9, kLabelPages),
-    value(0, 9, ID_COV, kZeroPercentDecimal),
-    label(0, 10, kLabelErrors),
-    value(0, 10, ID_ERR, kZero),
-    status(0, 11, ID_TEST),
-    button(0, 12, ID_START, kStart),
+    group(0, 8, 7, kGroupStatus),
+    label(0, 8, kLabelTested),
+    value(0, 8, ID_TESTED, kNotKnown),
+    label(0, 9, kLabelLocked),
+    value(0, 9, ID_LOCKED, kNotKnown),
+    label(0, 10, kLabelLargePages),
+    value(0, 10, ID_LARGEPAGES, kNotKnown),
+    label(0, 11, kLabelDuration),
+    value(0, 11, ID_DUR, kZeroDuration),
+    label(0, 12, kLabelPages),
+    value(0, 12, ID_COV, kZeroPercentDecimal),
+    label(0, 13, kLabelErrors),
+    value(0, 13, ID_ERR, kZero),
+    message(0, 14, ID_TEST),
+    button(0, 15, ID_START, kStart),
     // Advanced page
     group(1, 0, 3, kGroupAdvanced),
     label(1, 0, kLabelCache),
@@ -169,9 +192,12 @@ inline constexpr Control kControls[] = {
     label(2, 3, kLabelMaxLog),
     edit(2, 3, ID_MAXLOG),
     caution(2, 4, ID_LIMITHINT, L""),
+    // Output page
+    log_box(3, 0, ID_OUTPUT),
+    push_button(3, 1, ID_COPY, kCopy),
 };
 inline constexpr std::size_t kControlCount = sizeof kControls / sizeof kControls[0];
-inline constexpr int kPageCount = 3;
+inline constexpr int kPageCount = 4;
 
 // ---- what the layout needs to know about the window ----
 
@@ -186,7 +212,7 @@ struct Rect {
 };
 
 // ---- the rules, in dialog units ----
-inline constexpr int kClientWidth = 160; // width of the client area when the window is first shown
+inline constexpr int kClientWidth = 176; // width of the client area when the window is first shown
 inline constexpr int kMargin = 6;        // window edge to group box, and the top of the tab strip
 inline constexpr int kInnerPad = 6;      // group box edge to its contents
 inline constexpr int kGroupTop = 11;     // top edge of a group box to its first row (room for the caption)
@@ -221,6 +247,12 @@ inline int cell_dlu(Kind k) {
         return 14;
     case Kind::Check:
         return 10;
+    case Kind::Message:
+        return 16;
+    case Kind::PushButton:
+        return 14;
+    case Kind::Log:
+        return 232;
     case Kind::Button:
         return 22;
     case Kind::Caution:

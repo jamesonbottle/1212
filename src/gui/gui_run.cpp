@@ -39,6 +39,8 @@ GuiRun::~GuiRun() {
 void GuiRun::open_log(const LogPaths& paths, const Settings& s) {
     std::lock_guard<std::mutex> l(logMu_);
     lastLine_.clear();
+    output_.clear();
+    ++outputVersion_;
     logFailed_ = false;
     logPlace_ = LogPlace::Exe;
     if (log_.is_open())
@@ -56,17 +58,34 @@ void GuiRun::open_log(const LogPaths& paths, const Settings& s) {
             logPlace_ = LogPlace::None;
         }
     }
+    const std::string header = header_line(s);
+    append_output(header);
     if (log_.is_open()) {
-        log_ << header_line(s);
+        log_ << header;
         log_.flush();
         if (!log_)
             logFailed_ = true;
     }
 }
 
+void GuiRun::append_output(const std::string& text) {
+    output_ += text;
+    if (output_.size() > kOutputLimit) { // drop the oldest lines
+        const size_t cut = output_.find('\n', output_.size() - kOutputLimit);
+        output_.erase(0, cut == std::string::npos ? output_.size() - kOutputLimit : cut + 1);
+    }
+    ++outputVersion_;
+}
+
+std::string GuiRun::output() const {
+    std::lock_guard<std::mutex> l(logMu_);
+    return output_;
+}
+
 // The Logger's sink: the engine calls it from its worker threads.
 void GuiRun::write_log(const std::string& text) {
     std::lock_guard<std::mutex> l(logMu_);
+    append_output(text);
     if (log_.is_open()) {
         log_ << text;
         log_.flush();
@@ -100,18 +119,30 @@ bool GuiRun::start(const Settings& s, const LogPaths& paths, DoneFn onDone, std:
             [&] {
                 run = std::make_unique<Run>(logger_);
                 Run* r = run.get();
-                worker = std::thread([s, r, onDone] {
-                    const int rc = run_suite(s, *r);
+                worker = std::thread([this, s, r, onDone] {
+                    // run_suite reports its own exceptions; this is for what gets past it, which would otherwise end
+                    // the process without a word
+                    int rc = 3; // internal error (suite.h)
+                    try {
+                        rc = run_suite(s, *r);
+                    } catch (const std::exception& e) {
+                        write_log(std::string("internal error: ") + e.what() + "\n");
+                    } catch (...) {
+                        write_log("internal error: unknown exception\n");
+                    }
                     if (onDone)
                         onDone(rc);
                 });
             },
             why)) {
         std::lock_guard<std::mutex> l(logMu_);
+        const std::string line = "run did not start: " + why + "\n";
+        append_output(line);
         if (log_.is_open()) {
-            log_ << "run did not start: " << why << '\n'; // best effort, the header line is already there
+            log_ << line; // best effort, the header line is already there
             log_.close();
         }
+        run_.reset(); // the values of an earlier run must not pass for this one's
         return false;
     }
     run_ = std::move(run);

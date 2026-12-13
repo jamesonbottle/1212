@@ -138,6 +138,8 @@ struct Run {
         u64 pagesTotal;    // whole pages in the region; 0 before it is allocated
         u64 errors;        // bad lines so far
         std::string label; // the running test
+        bool locked;       // the region is locked into RAM; false before it is allocated
+        bool largePages;   // the region uses large pages; false before it is allocated
     };
     Status status() const {
         Status s{progress.tStart.load(std::memory_order_acquire),
@@ -146,8 +148,12 @@ struct Run {
                  0,
                  0,
                  errors.errTotal.load(),
-                 {}};
+                 {},
+                 false,
+                 false};
         if (s.regionBytes) {
+            s.locked = layout.locked.load(std::memory_order_relaxed);
+            s.largePages = layout.largePages.load(std::memory_order_relaxed);
             s.pagesCovered = cover.pages_covered();
             s.pagesTotal = cover.pages_total();
         }

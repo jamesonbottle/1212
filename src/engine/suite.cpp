@@ -280,6 +280,8 @@ struct SuiteDriver {
     // Tell the front-end and the log about the region, split it into one chunk per thread and zero
     void prepare_region() {
         R.cover.reset(total);
+        R.layout.locked.store(locked, std::memory_order_relaxed);
+        R.layout.largePages.store(gotLP, std::memory_order_relaxed);
         R.layout.regionBytes.store(total, std::memory_order_release);
         DDR5_INJECT(audit_begin, R); // E2f: fault-injection builds only
         R.log.emitf("memory %s, large pages: %s\n",

@@ -1,7 +1,8 @@
 #pragma once
-// gui_model.h - plain data and rules of the GUI: what the form holds, how it becomes engine Settings, and which text
-// a finished run shows. No Win32 types and no Win32 calls, so this header compiles (and can be unit tested) on every
-// platform. The window code (gui_window.cpp) reads the controls into these structs and shows what comes back.
+// gui_model.h - plain data and rules of the GUI: what the form holds, how it becomes engine Settings, and what the
+// window shows in each state of a run. No Win32 types and no Win32 calls, so this header compiles (and can be unit
+// tested) on every platform. The window code (gui_window.cpp) reads the controls into these structs and shows what
+// comes back.
 #include <algorithm>
 #include <charconv>
 #include <limits>
@@ -334,16 +335,55 @@ inline Settings settings_from_form(const FormValues& f, const SystemInfo& sys) {
     return s;
 }
 
-// What the status line says while a stop is under way.
-inline const wchar_t* stopping_text(bool forceOffered, bool closing) {
-    if (forceOffered)
-        return kStuck;
-    return closing ? kStoppingThenClosing : kStopping;
+// ---- the run: state, outcome, and what the window shows for them ----
+
+enum class UiState {
+    Idle,     // no run yet
+    Starting, // the worker runs, the memory is not allocated yet
+    Running,
+    Stopping, // a stop was asked for and the run has not ended
+    Done      // the last run ended (or could not start)
+};
+
+// How the last run ended.
+enum class RunOutcome { None, Finished, ErrorsFound, CouldNotStart, InternalError, Stopped };
+
+// run_suite()'s exit code (suite.h) as an outcome. A stop the user asked for is never "finished". A stop that cuts
+// the allocation short makes the engine report "could not start"; that is the stop, not a failure.
+inline RunOutcome outcome_of(int rc, bool stopRequested) {
+    switch (rc) {
+    case 0:
+        return stopRequested ? RunOutcome::Stopped : RunOutcome::Finished;
+    case 1:
+        return RunOutcome::ErrorsFound;
+    case 2:
+        return stopRequested ? RunOutcome::Stopped : RunOutcome::CouldNotStart;
+    case kExitIncomplete:
+        return RunOutcome::Stopped;
+    default: // 3, and any code the engine does not document
+        return RunOutcome::InternalError;
+    }
 }
 
-// The status text after a run ended, or nullptr when the line stays as it is.
-inline const wchar_t* done_status_text(const DoneInfo& d) {
-    if (d.errors > 0) {
+// What the state is derived from: the StopGate, whether memory was allocated, and the last outcome.
+inline UiState ui_state(bool running, bool stopping, bool allocated, RunOutcome last) {
+    if (running)
+        return stopping ? UiState::Stopping : allocated ? UiState::Running : UiState::Starting;
+    return last == RunOutcome::None ? UiState::Idle : UiState::Done;
+}
+
+// The status text of an ended run.
+inline const wchar_t* outcome_text(RunOutcome outcome, const DoneInfo& d) {
+    switch (outcome) {
+    case RunOutcome::Finished:
+        return kFinished;
+    case RunOutcome::Stopped:
+        return kStopped;
+    case RunOutcome::CouldNotStart:
+        return kCouldNotStart;
+    case RunOutcome::InternalError:
+        return d.errors ? kInternalErrorWithErrors : kInternalError;
+    case RunOutcome::ErrorsFound:
         if (d.logFailed)
             return kErrorsLogIncomplete;
         if (d.stopRequested)
@@ -357,13 +397,116 @@ inline const wchar_t* done_status_text(const DoneInfo& d) {
             break;
         }
         return kErrorsNoLog;
+    case RunOutcome::None:
+        break;
     }
-    return d.stopRequested ? kStopped : nullptr;
+    return L"";
 }
 
-// run_suite() returned 2 or 3 (could not start / internal error); kExitIncomplete is a Stop and is not one of them.
-inline bool exit_code_is_failure(int rc) {
-    return rc == 2 || rc == 3;
+struct UiInput {
+    UiState state = UiState::Idle;
+    bool formOk = true;        // every field is valid
+    bool forceOffered = false; // the stop takes so long that Force quit is offered
+    bool closing = false;      // the window closes when the run ends
+    std::wstring testName;     // the running test
+    RunOutcome outcome = RunOutcome::None;
+    DoneInfo done;
+};
+
+// Everything the state decides about the window.
+struct UiView {
+    bool fieldsEnabled = true;
+    const wchar_t* startText = kStart;
+    bool startEnabled = true;
+    std::wstring status;
+};
+
+inline UiView ui_view(const UiInput& in) {
+    UiView v;
+    switch (in.state) {
+    case UiState::Idle:
+    case UiState::Done:
+        v.startEnabled = in.formOk;
+        if (in.state == UiState::Done)
+            v.status = outcome_text(in.outcome, in.done);
+        break;
+    case UiState::Starting:
+    case UiState::Running:
+        v.fieldsEnabled = false;
+        v.startText = kStop;
+        v.status = in.state == UiState::Starting ? std::wstring(kAllocating) : in.testName;
+        break;
+    case UiState::Stopping:
+        v.fieldsEnabled = false;
+        v.startText = in.forceOffered ? kForceQuit : kStopping;
+        v.startEnabled = in.forceOffered;
+        v.status = in.forceOffered ? kStuck : in.closing ? kStoppingThenClosing : kStopping;
+        break;
+    }
+    return v;
+}
+
+// The memory lines of the "Test status" box; "-" until the run has allocated its memory.
+struct MemoryView {
+    std::wstring tested = kNotKnown;
+    std::wstring locked = kNotKnown;
+    std::wstring largePages = kNotKnown;
+};
+
+inline MemoryView memory_view(u64 regionBytes, bool locked, bool largePages) {
+    MemoryView v;
+    if (!regionBytes)
+        return v;
+    v.tested = std::to_wstring(regionBytes >> 20) + L" MB";
+    v.locked = locked ? kYes : kNo;
+    v.largePages = largePages ? kYes : kNo;
+    return v;
+}
+
+// Line ends as a Windows edit control and the clipboard want them.
+inline std::wstring to_crlf(std::wstring_view text) {
+    std::wstring r;
+    r.reserve(text.size() + text.size() / 32);
+    wchar_t prev = 0;
+    for (const wchar_t c : text) {
+        if (c == L'\n' && prev != L'\r')
+            r += L'\r';
+        r += c;
+        prev = c;
+    }
+    return r;
+}
+
+// What "Copy to clipboard" puts there: the values of the status box, then the engine's output.
+struct ResultFields {
+    std::wstring status;
+    MemoryView memory;
+    std::wstring duration;
+    std::wstring pages;
+    std::wstring errors;
+};
+
+inline std::wstring result_text(const ResultFields& f, std::wstring_view output) {
+    std::wstring r;
+    const auto line = [&r](const wchar_t* label, const std::wstring& value) {
+        r += label;
+        r += L' ';
+        r += value;
+        r += L'\n';
+    };
+    r += kAppTitle;
+    r += L": ";
+    r += f.status;
+    r += L'\n';
+    line(kLabelTested, f.memory.tested);
+    line(kLabelLocked, f.memory.locked);
+    line(kLabelLargePages, f.memory.largePages);
+    line(kLabelDuration, f.duration);
+    line(kLabelPages, f.pages);
+    line(kLabelErrors, f.errors);
+    r += L'\n';
+    r += output;
+    return to_crlf(r);
 }
 
 } // namespace ddr5::gui

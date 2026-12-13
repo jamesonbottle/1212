@@ -43,6 +43,12 @@ class GuiRun {
     // Asks the run to stop (no-op when none is going). The worker still has to report its end.
     void request_stop();
 
+    // The engine's text of the current or last run (the newest kOutputLimit bytes, whole lines) and a counter that
+    // changes whenever it does, so the window copies the text only when there is something new.
+    static constexpr size_t kOutputLimit = 64 * 1024;
+    std::string output() const;
+    u64 output_version() const { return outputVersion_.load(); }
+
     // UI thread, after the done message arrived: joins the worker and closes the log. Returns the last line the
     // engine wrote (the reason shown when a run could not start).
     std::string finish();
@@ -61,15 +67,18 @@ class GuiRun {
   private:
     void open_log(const LogPaths& paths, const Settings& s);
     void write_log(const std::string& text);
+    void append_output(const std::string& text); // logMu_ must be held
 
     Logger logger_; // declared before run_, so it outlives it
     std::unique_ptr<Run> run_;
     std::thread worker_;
     std::atomic<bool> busy_{false};
 
-    std::mutex logMu_; // guards log_ and lastLine_ (the engine writes from its worker threads)
+    mutable std::mutex logMu_; // guards log_, lastLine_ and output_ (the engine writes from its worker threads)
     std::ofstream log_;
     std::string lastLine_;
+    std::string output_;
+    std::atomic<u64> outputVersion_{0};
     LogPlace logPlace_ = LogPlace::Exe;
     std::atomic<bool> logFailed_{false};
 };

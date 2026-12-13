@@ -4,6 +4,7 @@
 #include "gui/gui_window.h"
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <type_traits>
@@ -133,14 +134,18 @@ struct MainWindow::Impl {
          hBeep = nullptr, hStopErr = nullptr, hDur = nullptr, hCov = nullptr, hErr = nullptr, hTest = nullptr,
          hStart = nullptr, hCache = nullptr, hRng = nullptr, hSet = nullptr, hFpu = nullptr, hMbHint = nullptr,
          hThrHint = nullptr, hUnlocked = nullptr, hLoops = nullptr, hMinutes = nullptr, hCover = nullptr,
-         hMaxLog = nullptr, hLimitHint = nullptr;
+         hMaxLog = nullptr, hLimitHint = nullptr, hTested = nullptr, hLocked = nullptr, hLargePages = nullptr,
+         hOutput = nullptr, hCopy = nullptr;
     bool limitsFlagged = false; // the Limits tab shows that a field on it needs fixing
     std::vector<HWND> lockWhileRunning;
     GuiRun run;
     double endT = 0;
     u64 lastErr = 0;
     bool stopRequested = false;
-    StopGate gate; // Stop / close rules (stop_gate.h)
+    bool formOk = true;                    // every field is valid (Start is enabled only then)
+    RunOutcome outcome = RunOutcome::None; // of the last run
+    u64 shownOutput = 0;                   // GuiRun::output_version() of the text in the Output box
+    StopGate gate;                         // Stop / close rules (stop_gate.h)
     bool mbAuto = true, setting = true;
     std::unordered_map<HWND, std::wstring> shown; // last text per control, to avoid flicker
     u64 totalMB = 0;
@@ -254,6 +259,18 @@ struct MainWindow::Impl {
         case Kind::Status:
             style |= SS_LEFT | SS_ENDELLIPSIS | SS_NOPREFIX;
             break;
+        case Kind::Message:
+            style |= SS_LEFT | SS_NOPREFIX;
+            break;
+        case Kind::Log:
+            cls = L"EDIT";
+            style |= ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP | WS_GROUP;
+            ex = WS_EX_CLIENTEDGE;
+            break;
+        case Kind::PushButton:
+            cls = L"BUTTON";
+            style |= BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP;
+            break;
         case Kind::Edit:
             cls = L"EDIT";
             style |= ES_NUMBER | ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP;
@@ -291,6 +308,7 @@ struct MainWindow::Impl {
         for (int p = 0; p < layout::kPageCount; p++)
             for (HWND h : pages[p])
                 ShowWindow(h, p == sel ? SW_SHOW : SW_HIDE);
+        RedrawWindow(wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
     }
 
     // Moves every control to the rectangle the layout gives for the current client size, all in one pass
@@ -376,11 +394,78 @@ struct MainWindow::Impl {
         RedrawWindow(wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
     }
 
-    void set_running_ui(bool running) {
+    UiState state() const {
+        const bool allocated = run.has_run() && run.status().tStart > 0;
+        return ui_state(gate.running(), gate.stopping(), allocated, outcome);
+    }
+
+    DoneInfo done_info() const {
+        DoneInfo d;
+        d.errors = run.error_count();
+        d.logFailed = run.log_failed();
+        d.stopRequested = stopRequested;
+        d.logPlace = run.log_place();
+        return d;
+    }
+
+    // Start/Stop, the locked fields and the status line all follow from the state (ui_view in gui_model.h).
+    void apply_view() {
+        UiInput in;
+        in.state = state();
+        in.formOk = formOk;
+        in.forceOffered = gate.force_offered();
+        in.closing = gate.closing();
+        in.outcome = outcome;
+        in.done = done_info();
+        if (run.has_run())
+            in.testName = utf8_to_wide(run.status().label);
+        const UiView v = ui_view(in);
         for (HWND h : lockWhileRunning)
-            EnableWindow(h, !running);
-        set_text(hStart, running ? kStop : kStart);
-        EnableWindow(hStart, TRUE);
+            EnableWindow(h, v.fieldsEnabled);
+        set_text(hStart, v.startText);
+        EnableWindow(hStart, v.startEnabled);
+        set_text(hTest, v.status);
+    }
+
+    // The engine's text in the Output box, newest line in view. While the user has the box focused during a run it is
+    // left alone, so a selection is not lost under their hands.
+    void update_output() {
+        const u64 version = run.output_version();
+        if (version == shownOutput || (run.busy() && GetFocus() == hOutput))
+            return;
+        shownOutput = version;
+        const std::wstring text = to_crlf(utf8_to_wide(run.output()));
+        SetWindowTextW(hOutput, text.c_str());
+        SendMessageW(hOutput, EM_SETSEL, text.size(), static_cast<LPARAM>(text.size()));
+        SendMessageW(hOutput, EM_SCROLLCARET, 0, 0);
+        EnableWindow(hCopy, !text.empty());
+    }
+
+    // The status values and the engine's text, as plain text on the clipboard.
+    void copy_result() {
+        ResultFields f;
+        f.status = read_text(hTest);
+        f.memory = {read_text(hTested), read_text(hLocked), read_text(hLargePages)};
+        f.duration = read_text(hDur);
+        f.pages = read_text(hCov);
+        f.errors = read_text(hErr);
+        const std::wstring text = result_text(f, utf8_to_wide(run.output()));
+        const size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+        bool ok = false;
+        if (OpenClipboard(wnd)) {
+            if (HGLOBAL mem = EmptyClipboard() ? GlobalAlloc(GMEM_MOVEABLE, bytes) : nullptr) {
+                if (void* to = GlobalLock(mem)) {
+                    std::memcpy(to, text.c_str(), bytes);
+                    GlobalUnlock(mem);
+                    ok = SetClipboardData(CF_UNICODETEXT, mem) != nullptr; // the system owns mem then
+                }
+                if (!ok)
+                    GlobalFree(mem);
+            }
+            CloseClipboard();
+        }
+        if (!ok)
+            MessageBoxW(wnd, kCopyFailed, kAppTitle, MB_OK | MB_ICONWARNING);
     }
 
     FormValues read_form() const {
@@ -422,7 +507,7 @@ struct MainWindow::Impl {
         set_text(hThrHint, threads_hint(c));
         set_text(hLimitHint, limits_hint(c));
         flag_limits_tab(!c.limits_ok());
-        EnableWindow(hStart, c.ok() ? TRUE : FALSE);
+        formOk = c.ok();
     }
 
     // Start is on the Testing page, so a wrong field on the Limits page is also shown on the tab's caption.
@@ -459,15 +544,23 @@ struct MainWindow::Impl {
         set_text(hTotal, std::to_wstring(sys.totalMB) + L" MB");
         set_text(hFree, std::to_wstring(sys.availPhys >> 20) + L" MB");
         update_inputs();
-        if (!run.has_run())
-            return;
-        const bool busy = run.busy();
-        if (busy && gate.tick(plat::now())) {
-            set_text(hStart, kForceQuit);
-            EnableWindow(hStart, TRUE);
-        }
-        const Run::Status st = run.status();
-        double t = st.tStart > 0 ? (busy ? plat::now() : endT) - st.tStart : 0;
+        update_output();
+        if (gate.running())
+            gate.tick(plat::now()); // may offer Force quit
+        show_run_values();
+        apply_view();
+    }
+
+    // Memory, time, pages and errors of the current or last run.
+    void show_run_values() {
+        Run::Status st{};
+        if (run.has_run())
+            st = run.status();
+        const MemoryView mem = memory_view(st.regionBytes, st.locked, st.largePages);
+        set_text(hTested, mem.tested);
+        set_text(hLocked, mem.locked);
+        set_text(hLargePages, mem.largePages);
+        double t = st.tStart > 0 ? (run.busy() ? plat::now() : endT) - st.tStart : 0;
         if (t < 0)
             t = 0;
         set_text(hDur, duration_text(static_cast<u64>(t)));
@@ -481,17 +574,12 @@ struct MainWindow::Impl {
             lastErr = err;
             InvalidateRect(hErr, nullptr, TRUE);
         }
-        if (busy && gate.stopping())
-            set_text(hTest, stopping_text(gate.force_offered(), gate.closing()));
-        else if (busy)
-            set_text(hTest, st.tStart > 0 ? utf8_to_wide(st.label) : std::wstring(kAllocating));
-        else if (!stopRequested && err == 0 && st.tStart > 0)
-            set_text(hTest, kFinished);
     }
 
     // run.start() could not create the Run or its worker thread (docs/fix-list.md F2).
     void abort_start(const std::string& why) {
-        set_text(hTest, kCouldNotRun);
+        outcome = RunOutcome::CouldNotStart;
+        refresh();
         const std::wstring msg = std::wstring(kCouldNotStartPrefix) + ansi_to_wide(why) + kCouldNotStartSuffix;
         MessageBoxW(wnd, msg.c_str(), kAppTitle, MB_OK | MB_ICONWARNING);
     }
@@ -504,6 +592,7 @@ struct MainWindow::Impl {
         const FormCheck check = validate_form(form, sys);
         if (!check.ok()) { // Start is disabled then; this is the way in that is left (a stale click, a key)
             update_inputs();
+            apply_view();
             int page = 0;
             HWND bad = first_invalid(check, page);
             if (TabCtrl_GetCurSel(tab) != page) {
@@ -523,22 +612,19 @@ struct MainWindow::Impl {
 
         const HWND target = wnd;
         std::string why;
+        lastErr = 0;
+        stopRequested = false;
+        endT = 0;
         const bool started = run.start(
             s, log_paths(), [target](int rc) { PostMessageW(target, kRunDone, static_cast<WPARAM>(rc), 0); }, why);
         if (!started) {
             abort_start(why);
             return;
         }
-        lastErr = 0;
-        stopRequested = false;
-        endT = 0;
-        set_text(hDur, kZeroDuration);
-        set_text(hCov, kZeroPercent);
-        set_text(hErr, kZero);
-        set_text(hTest, kAllocating);
-        InvalidateRect(hErr, nullptr, TRUE);
+        outcome = RunOutcome::None;
         gate.on_run_start();
-        set_running_ui(true);
+        InvalidateRect(hErr, nullptr, TRUE);
+        refresh();
     }
 
     void request_stop() {
@@ -546,9 +632,7 @@ struct MainWindow::Impl {
             return;
         stopRequested = true;
         run.request_stop();
-        set_text(hStart, kStopping);
-        EnableWindow(hStart, FALSE);
-        set_text(hTest, kStopping);
+        apply_view();
     }
 
     // The way out of a stop that does not finish (one long OS call, a wedged run)
@@ -571,26 +655,18 @@ struct MainWindow::Impl {
     void on_run_done(int rc, bool closing) {
         const std::string last = run.finish(); // joins the worker, closes the log
         endT = plat::now();
-        set_running_ui(false);
+        outcome = outcome_of(rc, stopRequested);
         refresh();
-        DoneInfo d;
-        d.errors = run.error_count();
-        d.logFailed = run.log_failed();
-        d.stopRequested = stopRequested;
-        d.logPlace = run.log_place();
-        if (const wchar_t* text = done_status_text(d))
-            set_text(hTest, text);
-        if (exit_code_is_failure(rc)) { // not kExitIncomplete: Stop gives that, and "Stopped" is already shown
-            set_text(hTest, kCouldNotRun);
-            if (closing)
-                return; // the user is closing the window: no box in the way
-            std::wstring msg = utf8_to_wide(last);
-            if (refused_for_unlocked_memory(last))
-                msg = kUnlockedRefused; // the engine's last line names a command line option
-            else if (msg.empty())
-                msg = kCouldNotStartPlain;
-            MessageBoxW(wnd, msg.c_str(), kAppTitle, MB_OK | MB_ICONWARNING);
-        }
+        // A box only for "could not start"; everything else is in the status line and the Output box. None while the
+        // user is closing the window.
+        if (outcome != RunOutcome::CouldNotStart || closing)
+            return;
+        std::wstring msg = utf8_to_wide(last);
+        if (refused_for_unlocked_memory(last))
+            msg = kUnlockedRefused; // the engine's last line names a command line option
+        else if (msg.empty())
+            msg = kCouldNotStartPlain;
+        MessageBoxW(wnd, msg.c_str(), kAppTitle, MB_OK | MB_ICONWARNING);
     }
 
     bool build_ui() {
@@ -622,6 +698,9 @@ struct MainWindow::Impl {
         ti.pszText = const_cast<LPWSTR>(kTabLimits);
         if (TabCtrl_InsertItem(tab, 2, &ti) < 0)
             return false;
+        ti.pszText = const_cast<LPWSTR>(kTabOutput);
+        if (TabCtrl_InsertItem(tab, 3, &ti) < 0)
+            return false;
         measure_tab_strip();
 
         hTotal = item(ID_TOTAL);
@@ -649,6 +728,12 @@ struct MainWindow::Impl {
         hCover = item(ID_COVER);
         hMaxLog = item(ID_MAXLOG);
         hLimitHint = item(ID_LIMITHINT);
+        hTested = item(ID_TESTED);
+        hLocked = item(ID_LOCKED);
+        hLargePages = item(ID_LARGEPAGES);
+        hOutput = item(ID_OUTPUT);
+        hCopy = item(ID_COPY);
+        EnableWindow(hCopy, FALSE); // until a run has written something
 
         SendMessageW(hBeep, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(hStopErr, BM_SETCHECK, BST_CHECKED, 0);
@@ -755,14 +840,21 @@ struct MainWindow::Impl {
             }
             if (HIWORD(wp) == EN_CHANGE &&
                 (LOWORD(wp) == ID_MB || LOWORD(wp) == ID_THR || LOWORD(wp) == ID_LOOPS || LOWORD(wp) == ID_MINUTES ||
-                 LOWORD(wp) == ID_COVER || LOWORD(wp) == ID_MAXLOG))
-                update_inputs(); // also for a change the program made: the lines under the fields follow the text
+                 LOWORD(wp) == ID_COVER ||
+                 LOWORD(wp) ==
+                     ID_MAXLOG)) { // also for a change the program made: the lines under the fields follow the text
+                update_inputs();
+                if (built)
+                    apply_view();
+            }
             if (LOWORD(wp) == ID_START && HIWORD(wp) == BN_CLICKED) {
                 if (run.busy())
                     apply_gate(gate.on_stop_click(plat::now()));
                 else
                     start_run();
             }
+            if (LOWORD(wp) == ID_COPY && HIWORD(wp) == BN_CLICKED)
+                copy_result();
             return 0;
         case kRunDone: {
             const StopGate::Act a = gate.on_run_done();
@@ -773,7 +865,9 @@ struct MainWindow::Impl {
         case WM_CTLCOLORSTATIC: {
             // System colours for everything; the error count turns red while it is above zero (not in high contrast)
             HDC dc = reinterpret_cast<HDC>(wp);
-            SetBkMode(dc, TRANSPARENT);
+            // the read-only Output box comes here too; a scrolling edit has to paint its own background
+            SetBkMode(dc, reinterpret_cast<HWND>(lp) == hOutput ? OPAQUE : TRANSPARENT);
+            SetBkColor(dc, GetSysColor(COLOR_WINDOW));
             const bool red = lastErr > 0 && !highContrast && reinterpret_cast<HWND>(lp) == hErr;
             SetTextColor(dc, red ? kErrorRed : GetSysColor(COLOR_WINDOWTEXT));
             return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
@@ -787,7 +881,7 @@ struct MainWindow::Impl {
         case WM_CLOSE:
             apply_gate(gate.on_close(plat::now()));
             if (gate.running())
-                set_text(hTest, stopping_text(gate.force_offered(), gate.closing()));
+                apply_view();
             return 0;
         case WM_DESTROY:
             KillTimer(h, kTimerId);
@@ -851,7 +945,8 @@ std::unique_ptr<MainWindow> MainWindow::create(HINSTANCE inst, int show) {
     }
 
     // The size here is only a start: WM_CREATE fits the window to the layout (fit_window) before it is shown.
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
+    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX; // no WS_CLIPCHILDREN: the window
+    // paints inside the group boxes, which paint only their frame
     const DWORD ex = WS_EX_CONTROLPARENT;
     HWND hw = CreateWindowExW(ex, kWindowClass, kAppTitle, style, 0, 0, 300, 300, nullptr, nullptr, inst, &w);
     if (!hw) {
@@ -865,6 +960,12 @@ std::unique_ptr<MainWindow> MainWindow::create(HINSTANCE inst, int show) {
 }
 
 bool MainWindow::translate_dialog(MSG* msg) {
+    // A multi-line edit asks for every key, Tab included, and hands it to a dialog box this window is not.
+    if (msg->message == WM_KEYDOWN && msg->wParam == VK_TAB && msg->hwnd == impl_->hOutput) {
+        const BOOL back = GetKeyState(VK_SHIFT) < 0;
+        SetFocus(GetNextDlgTabItem(impl_->wnd, msg->hwnd, back));
+        return true;
+    }
     return IsDialogMessageW(impl_->wnd, msg) != FALSE;
 }
 
