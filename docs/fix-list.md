@@ -13,10 +13,17 @@ exit 0. Nothing calls `setrlimit`; this is the default for a non-root Linux user
 **Fix.**
 - [x] Raise `RLIMIT_MEMLOCK` to the needed size (`setrlimit`) before allocating.
 - [x] Memory still unlockable: exit 2 unless `--allow-unlocked`.
-- [ ] When allowed: repeat "memory NOT locked" in the final summary and the log header.
+- [x] When allowed: repeat "memory NOT locked" in the final summary and the log header. `print_final_summary` prints
+      `WARNING: the memory was NOT locked into RAM, ...` under the verdict line; `run_header()` (`suite_summary.cpp`) adds
+      `, memory NOT locked` to the first line of the error log. Verdict and exit code unchanged. Unit test
+      `suite.unlocked_memory_is_repeated` (it fails when the warning is removed).
 
 **Done when.** Without the memlock right, the run fails fast with a clear message, or its summary says the memory was
 not locked.
+**Result.** Done. Unit test for the texts; selftest section 2g has a new check for the summary line and the log's first
+line. Root ignores `RLIMIT_MEMLOCK`, so 2g skips for a plain root shell; run it as
+`setpriv --bounding-set=-ipc_lock,-sys_resource env ONLY=2g VERBOSE=1 bash tools/selftest.sh` (3 checks pass, 0 skipped).
+A non-root CI job runs it without that.
 
 ## 2. `--coverage` has no range check and can overflow [low]
 
@@ -193,7 +200,13 @@ Fixed by the GUI rewrite (`gui-rewrite-plan.md`); on Windows only the CI build a
 
 ## Not reviewed (open)
 
-- [ ] `src/engine/inject.cpp`, `src/engine/suite_data.cpp` not read.
+- [x] `src/engine/inject.cpp`, `src/engine/suite_data.cpp` read. No defect found. Checked: the coverage map floors its page
+      count, so `audit_report` cannot index past the audit array; the engine gives each thread at least 2 MB, more than
+      the ~4,136 lines `after_fill` touches (it has no `w.n` guard, unlike the other hooks; the smallest window of the
+      built-in suite is 64 MB, and only the built-in suite runs in the inject build); suite counts (28 tests, 12 quick) and the test names against their keys (stride list,
+      checkerboard scales, dwell and burst lists, 32 chains for `chase_after_fill`). Fixed: two comments named test
+      cases that no longer exist (`test_extra_algos`, `test_gui_input`). The hooks that fire "once" use a `static`, so
+      they fire once per process, which suits the one-process-per-run selftest.
 - [ ] `tools/selftest.sh` not run in full (unit tests and short real runs were).
 - [ ] GUI and `platform_win.cpp` read, never compiled or run (no Windows toolchain).
 - [ ] Nothing tested on real DDR5 hardware with many cores.

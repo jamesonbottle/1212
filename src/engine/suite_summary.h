@@ -19,7 +19,12 @@ struct SuiteOutcome {
     u64 regionBytes; // bytes tested in all
     u64 runSeed;
     int failedTests; // failing test runs, counting repeats over loops
+    bool memLocked;  // the region was locked into RAM; false = the OS may have paged parts of it out
 };
+
+// The first line of the error log of a run. It says "memory NOT locked" when the region was not locked, so a log read
+// later does not look like the record of a run that tested the RAM.
+std::string run_header(u64 regionBytes, int threads, u64 runSeed, bool memLocked);
 
 // What run_suite prints about errors; both only read the Run.
 // What the failed test found: counts, where in the address space, which DQ lanes / beats

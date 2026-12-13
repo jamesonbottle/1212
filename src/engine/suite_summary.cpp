@@ -1,6 +1,7 @@
 // suite_summary.cpp - see suite_summary.h.
 #include "engine/suite_summary.h"
 #include <cstdio>
+#include "build_version.h"
 #include "engine/inject.h"
 
 namespace ddr5 {
@@ -25,6 +26,13 @@ static void emit_skew(const char* prefix, const Stats& s, u64 regionBytes, const
             "%saddress-bit skew (>=85%% of errors share a value):%s\n%s-> errors cluster on one side of these bits: "
             "suspect one rank/bank/row/subchannel region\n",
             prefix, out.c_str(), prefix);
+}
+
+std::string run_header(u64 regionBytes, int threads, u64 runSeed, bool memLocked) {
+    std::string hdr;
+    appendf(hdr, "---- ddr5test run, %.2f GiB, %d threads, seed 0x%016llX, version %s%s ----\n", gib(regionBytes),
+            threads, (unsigned long long)runSeed, DDR5_VERSION, memLocked ? "" : ", memory NOT locked");
+    return hdr;
 }
 
 void print_failure_detail(const Run& R, u64 bad, u64 regionBytes) {
@@ -61,6 +69,10 @@ void print_final_summary(const Run& R, const Cfg& cfg, const SuiteOutcome& o,
     R.log.emitf("\n%s %.0fs: %s (%llu bad lines, %d failing test runs)%s%s\n",
                 o.incomplete ? "stopped after" : "finished in", o.elapsed, verdict,
                 (unsigned long long)R.run_stats().lines.load(), o.failedTests, why.empty() ? "" : "  - ", why.c_str());
+    // The start of the run said so once; a reader of the summary alone must not take "no errors" for a RAM test.
+    if (!o.memLocked)
+        R.log.emitf("WARNING: the memory was NOT locked into RAM, so the OS may have paged parts of it out: a clean "
+                    "result proves little about the RAM\n");
     R.log.emitf("total coverage: %s%% of the %llu pages (4 KiB, virtual addresses) of the %.2f GiB tested region "
                 "verified\n",
                 percent_text(R.cover.pages_covered(), R.cover.pages_total()).c_str(),

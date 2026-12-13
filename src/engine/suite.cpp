@@ -124,7 +124,7 @@ struct SuiteDriver {
             run_tests();
             fpu.stop();
             const bool incomplete = stopped_early();
-            print_final_summary(R, cfg, SuiteOutcome{plat::now() - t0, incomplete, total, runSeed, failedTests},
+            print_final_summary(R, cfg, SuiteOutcome{plat::now() - t0, incomplete, total, runSeed, failedTests, locked},
                                 failedNames);
             return R.run_stats().lines ? 1 : incomplete ? kExitIncomplete : 0;
         } catch (const std::exception& e) { // the guards above have already run
@@ -303,10 +303,7 @@ struct SuiteDriver {
             for (u64 off = 0; off < per && !R.stop.load(std::memory_order_relaxed); off += slice)
                 std::memset(R.layout.chunks[(size_t)tid].base + off, 0, std::min(slice, per - off));
         });
-        std::string hdr;
-        appendf(hdr, "---- ddr5test run, %.2f GiB, %d threads, seed 0x%016llX, version %s ----\n", gib(total),
-                R.layout.T, (unsigned long long)runSeed, DDR5_VERSION);
-        R.write_error_log(hdr);
+        R.write_error_log(run_header(total, R.layout.T, runSeed, locked));
     }
 
     void run_tests() {

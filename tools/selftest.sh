@@ -183,6 +183,8 @@ section_2g() {
     log="$OUT/ml_allowed.log"; rm -f "$log"
     ( ulimit -l 64; eval "timeout $TMO \"$OUT/cli_raw\" $ML --allow-unlocked --log \"$log\"" > "$OUT/ml_allowed.out" 2>&1 ); rc=$?
     check "memory not lockable, --allow-unlocked: the run goes on and the header says NOT locked" '[ $rc -eq 0 ] && grep -q "^memory NOT locked" "$OUT/ml_allowed.out" && grep -q "^finished in" "$OUT/ml_allowed.out" || { echo "    rc=$rc"; head -8 "$OUT/ml_allowed.out"; false; }'
+    # The start header alone is not enough: the summary and the log are read later, on their own (docs/fix-list.md #1).
+    check "memory not lockable, --allow-unlocked: the summary and the first line of the error log say NOT locked too" '[ "$(grep -c "^WARNING: the memory was NOT locked" "$OUT/ml_allowed.out")" = 1 ] && head -1 "$log" | grep -q "^---- ddr5test run, .*, memory NOT locked ----$" || { echo "    summary:"; tail -6 "$OUT/ml_allowed.out"; echo "    log:"; head -2 "$log"; false; }'
   fi
 
 }

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- A run on memory that could not be locked (`--allow-unlocked`, or a stop during the locking) now says so in the final
+  summary and in the first line of the error log, not only in the start header.
 - GUI: tooltips on the number fields, a label for the run text, errors also named in words, taskbar flash on errors.
 - GUI: a run interrupted by sleep says so; theme and text-size changes apply while running.
 - GUI: "Large pages" says why there are none, before a run too; new Large pages help button on the Advanced tab.

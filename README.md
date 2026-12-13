@@ -96,8 +96,10 @@ number of verified passes (`total verified passes`).
 
 The region is locked (`mlock` on Linux, `VirtualLock` on Windows) so every access reaches memory. Linux: `RLIMIT_MEMLOCK`
 is raised to the region size up to the hard limit; raise the hard limit (e.g. `/etc/security/limits.conf`,
-`CAP_IPC_LOCK`/`CAP_SYS_RESOURCE`) or lower `-mb`. Locking failure: exit 2; `--allow-unlocked` continues, header shows
-`memory NOT locked`. Normal header: `memory locked`.
+`CAP_IPC_LOCK`/`CAP_SYS_RESOURCE`) or lower `-mb`. Locking failure: exit 2; `--allow-unlocked` continues and says
+`memory NOT locked` three times: in the start header (normal header: `memory locked`), in the first line of the error log
+(`..., version X, memory NOT locked ----`) and as a `WARNING` line under the verdict of the final summary. The verdict and
+exit code do not change, but a "no errors" next to that warning is not a test of the RAM: pages may have been swapped.
 
 ### Output
 
