@@ -5,7 +5,7 @@
 #include "engine/fpu.h"
 
 // FPU stress kernel (D6).
-static void test_fpu_kernel() {
+DOCTEST_TEST_CASE("fpu.fpu_kernel") {
     FpuKernel K;
     float start[8][8], prev[8][8];
     memcpy(start, K.v, sizeof start);
@@ -36,8 +36,4 @@ static void test_fpu_kernel() {
     B.run(3);
     B.run(4);
     CHECK(memcmp(A.v, B.v, sizeof A.v) == 0 && A.loops == B.loops, "run() must carry its state between calls");
-}
-
-void run_fpu_tests() {
-    test_fpu_kernel();
 }

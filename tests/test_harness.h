@@ -1,8 +1,13 @@
 #pragma once
-// Shared by every tests/*_tests.cpp: CHECK, the failure counter and the engine log the tests write to.
+// Shared by every tests/*_tests.cpp: the doctest include, CHECK and the engine log the tests write to.
+// Tests are DOCTEST_TEST_CASE("<module>.<name>") and register themselves; the short doctest macros are off so that
+// CHECK can keep its printf-style message.
+#define DOCTEST_CONFIG_NO_SHORT_MACRO_NAMES
+#include <cstdarg>
 #include <cstdio>
 #include <string>
 #include <vector>
+#include "doctest/doctest.h"
 #include "engine/log.h"
 #include "engine/types.h"
 
@@ -19,39 +24,21 @@ constexpr bool kBuiltWithTsan = false;
 constexpr bool kBuiltWithTsan = false;
 #endif
 
-extern int g_fail;      // number of failed checks (tests/main.cpp)
 extern Logger test_log; // engine log of the tests (tests/main.cpp)
-#define CHECK(cond, ...)                                                                                               \
-    do {                                                                                                               \
-        if (!(cond)) {                                                                                                 \
-            ++g_fail;                                                                                                  \
-            printf("FAIL %s:%d  %s  ", __FILE__, __LINE__, #cond);                                                     \
-            printf(__VA_ARGS__);                                                                                       \
-            printf("\n");                                                                                              \
-        }                                                                                                              \
-    } while (0)
 
-// One entry point per tests/<module>_tests.cpp; each runs that module's tests.
-void run_order_tests();
-void run_gen_tests();
-void run_seed_tests();
-void run_algo_tests();
-void run_algo_opts_tests();
-void run_suite_tests();
-void run_flush_tests();
-void run_cpu_check_tests();
-void run_run_tests();
-void run_run_parallel_tests();
-void run_run_loops_tests();
-void run_run_status_tests();
-void run_fpu_tests();
-void run_platform_tests();
-void run_cpu_set_tests();
-void run_sizing_tests();
-void run_line_diff_tests();
-void run_coverage_tests();
-void run_start_guard_tests();
-void run_stop_gate_tests();
-void run_gui_layout_tests();
-void run_gui_model_tests();
-void run_gui_dpi_tests();
+// The message of a failed CHECK, printf-style.
+#if defined(__clang__) || defined(__GNUC__)
+__attribute__((format(printf, 1, 2)))
+#endif
+inline std::string
+check_msg(const char* fmt, ...) {
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    return buf;
+}
+// A failed CHECK is recorded and the test case goes on; the message is only built on failure. The extra
+// parentheses make doctest take the condition as one bool (it cannot decompose && or ||).
+#define CHECK(cond, ...) DOCTEST_CHECK_MESSAGE((cond), check_msg(__VA_ARGS__))

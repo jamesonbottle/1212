@@ -3,7 +3,7 @@
 #include "gui/stop_gate.h"
 
 // StopGate (GUI Stop / close rules, B2): the UI never waits for the worker
-static void test_stop_gate() {
+DOCTEST_TEST_CASE("stop_gate.stop_gate") {
     using Act = StopGate::Act;
     {
         StopGate g(3.0);
@@ -62,8 +62,4 @@ static void test_stop_gate() {
         CHECK(g.on_stop_click(1000) == Act::RequestStop, "stop late in the run");
         CHECK(!g.tick(1001) && g.tick(1003), "offer comes 3 s after the stop request");
     }
-}
-
-void run_stop_gate_tests() {
-    test_stop_gate();
 }

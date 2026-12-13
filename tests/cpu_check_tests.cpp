@@ -4,7 +4,7 @@
 #include "engine/cpu_check.h"
 
 // --cache (Settings::cacheMode) must reach every algo that has a flush / nt key, evolve included
-static void test_avx2_check() {
+DOCTEST_TEST_CASE("cpu_check.avx2_check") {
     const unsigned avxBits = (1u << 27) | (1u << 28); // OSXSAVE + AVX in CPUID.1:ECX
     const unsigned avx2Bit = 1u << 5;                 // CPUID.(7,0):EBX
     const unsigned long long ymm = 0x7;               // XCR0: x87 + SSE + YMM state
@@ -25,8 +25,4 @@ static void test_avx2_check() {
           "the two failures need different texts that name the problem");
     // This test program is itself compiled for AVX2 and has been running AVX2 code since main()
     CHECK(avx2_status() == S::Ok, "this machine runs AVX2 code, so avx2_status() must be Ok");
-}
-
-void run_cpu_check_tests() {
-    test_avx2_check();
 }

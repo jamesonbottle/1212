@@ -4,7 +4,7 @@
 #include "engine/lineio.h"
 #include "engine/flush.h"
 
-static void test_flush_mode() {
+DOCTEST_TEST_CASE("flush.flush_mode") {
     const bool has = cpu_has_clflushopt();
     set_flush_mode(FlushMode::ClFlush);
     CHECK(!flush_uses_opt() && !strcmp(flush_mode_name(), "CLFLUSH"), "ClFlush must force plain CLFLUSH");
@@ -30,8 +30,4 @@ static void test_flush_mode() {
         }
     }
     set_flush_mode(FlushMode::Auto);
-}
-
-void run_flush_tests() {
-    test_flush_mode();
 }

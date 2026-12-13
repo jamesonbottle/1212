@@ -39,6 +39,6 @@ grep -q 'warning:' "$B/build.log" && die "build has warnings" "$(grep 'warning:'
 "$B/out/unit_tests" > "$B/unit.out" 2>&1
 rc=$?
 [ "$V" = 1 ] && cat "$B/unit.out"
-[ $rc -eq 0 ] || die "unit tests" "$( { grep -E '^FAIL|FAILED' "$B/unit.out" | grep . || tail -20 "$B/unit.out"; } | first 30)"
+[ $rc -eq 0 ] || die "unit tests" "$( { grep -E 'ERROR:|logged:|FAILED' "$B/unit.out" | grep . || tail -20 "$B/unit.out"; } | first 30)"
 
 echo "check OK: format, build (0 warnings), unit tests in $((SECONDS - t0))s"

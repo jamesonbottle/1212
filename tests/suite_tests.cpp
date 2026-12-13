@@ -6,7 +6,7 @@
 #include "engine/suite.h"
 
 // Every style / pattern name used by the built-in suite expands to at least one variant
-static void test_suite_parses() {
+DOCTEST_TEST_CASE("suite.suite_parses") {
     std::vector<TestDef> tests = builtin_suite();
     CHECK(tests.size() == 28, "expected 28 tests, got %zu", tests.size());
     size_t quick = 0;
@@ -27,7 +27,7 @@ static void test_suite_parses() {
 }
 
 // A misspelled key in the suite is ignored without a word
-static void test_suite_keys() {
+DOCTEST_TEST_CASE("suite.suite_keys") {
     std::vector<TestDef> tests = builtin_suite();
     for (auto& t : tests)
         for (auto& k : unknown_keys(t))
@@ -59,7 +59,7 @@ static void test_suite_keys() {
     }
 }
 
-static void test_cache_override() {
+DOCTEST_TEST_CASE("suite.cache_override") {
     const struct {
         CacheMode mode;
         const char* flush;
@@ -103,10 +103,4 @@ static void test_cache_override() {
     std::vector<TestDef> base = builtin_suite(), sel = select_tests(d, builtin_suite());
     for (size_t i = 0; i < sel.size() && i < base.size(); i++)
         CHECK(sel[i].p.m == base[i].p.m, "--cache default changed the parameters of test '%s'", sel[i].name.c_str());
-}
-
-void run_suite_tests() {
-    test_suite_parses();
-    test_suite_keys();
-    test_cache_override();
 }

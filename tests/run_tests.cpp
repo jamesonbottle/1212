@@ -5,7 +5,7 @@
 #include "engine/run_parallel.h"
 
 // Window rotation: the windows of one chunk together cover every line (no never-tested tail)
-static void test_windows() {
+DOCTEST_TEST_CASE("run.windows") {
     u8* fake = (u8*)0x100000;
     for (u64 lines :
          {4096ull * 2, 4096ull * 3, 4096ull * 5 + 123, 32768ull * 7 + 4096, 1000000ull, 8388608ull + 4096 * 3 + 1}) {
@@ -45,7 +45,7 @@ static void test_windows() {
 }
 
 // Run::report and the Logger formatting helpers.
-static void test_report() {
+DOCTEST_TEST_CASE("run.report") {
     // appendf / emitf: output longer than any fixed buffer arrives whole
     {
         std::string s = "head:";
@@ -179,9 +179,4 @@ static void test_report() {
         CHECK(blocks.size() == 400 && notes == 0, "cap above the error count: %zu blocks, %zu notes", blocks.size(),
               notes);
     }
-}
-
-void run_run_tests() {
-    test_windows();
-    test_report();
 }

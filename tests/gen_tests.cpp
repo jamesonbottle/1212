@@ -5,7 +5,7 @@
 #include "engine/gen.h"
 
 // The 'sat' pattern table: every selectable (pattern, width) pair yields a non-empty
-static void test_generators() {
+DOCTEST_TEST_CASE("gen.generators") {
     for (auto& sp : sat_table()) {
         CHECK(sp.len >= 1 && sp.len <= 64 && !(sp.len & (sp.len - 1)), "pattern %s len=%d (must be a power of two)",
               sp.name, sp.len);
@@ -38,7 +38,7 @@ static void test_generators() {
 }
 
 // Every selectable hash mixer must avalanche
-static void test_mixers() {
+DOCTEST_TEST_CASE("gen.mixers") {
     const char* names[] = {"splitmix64", "murmur3 fmix64", "xorshift64*"};
     const Rng rngs[] = {Rng::SplitMix, Rng::Murmur, Rng::XorShift};
     const int N = 8192;
@@ -68,9 +68,4 @@ static void test_mixers() {
               "%s: %d of 4096 input->output bit pairs biased by more than 0.06 (worst %.3f), %d never flip",
               names[mode], bad, worst, dead);
     }
-}
-
-void run_gen_tests() {
-    test_generators();
-    test_mixers();
 }

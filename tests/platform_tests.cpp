@@ -12,7 +12,7 @@
 #include "engine/platform.h"
 
 // Locking the region in slices (B1, platform.h).
-static void test_lock_slices() {
+DOCTEST_TEST_CASE("platform.lock_slices") {
     using plat::lock_in_slices;
     using plat::LockProgress;
     struct Call {
@@ -104,7 +104,7 @@ static void test_lock_slices() {
     }
 }
 
-static void test_keep_awake() {
+DOCTEST_TEST_CASE("platform.keep_awake") {
 #ifdef _WIN32
     CHECK(plat::keep_awake(true) == plat::KeepAwake::On, "keep_awake(true) must be accepted by the OS");
     // SetThreadExecutionState returns the state that was in force before the call
@@ -119,9 +119,4 @@ static void test_keep_awake() {
     CHECK(plat::keep_awake(true) == plat::KeepAwake::NotSupported, "POSIX has nothing to keep awake");
     plat::keep_awake(false);
 #endif
-}
-
-void run_platform_tests() {
-    test_lock_slices();
-    test_keep_awake();
 }

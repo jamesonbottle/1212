@@ -141,7 +141,7 @@ request: format check, clang-tidy (report only), Linux (Clang) and Windows (MSVC
 
 `src/engine/suite_data.cpp` defines the built-in suite. Two further algorithms can be added to it: `hammer` (n-sided row
 hammer; keys `rowstride`, `aggressors`, `acts`, `rounds`) and `probe` (row-hit vs row-conflict latency by address
-distance, informational; keys `samples`, `stride`). Edit the suite, rebuild, run `unit_tests` (`test_extra_algos` covers
+distance, informational; keys `samples`, `stride`). Edit the suite, rebuild, run `unit_tests` (`algo.extra_algos` covers
 both).
 
 ## Layout
@@ -154,5 +154,7 @@ both).
 | `src/cli/` | Console front-end. |
 | `tests/` | Unit tests, one file per source module. |
 | `tools/` | `check.sh`, `selftest.sh`, `inject_checks.sh`, `report.sh`, `format.sh`, `ci_failures.sh`, `flush_order_bench.cpp`. |
-| `docs/history/` | `FIXES.md` (review findings), `GUI_REWRITE.md` (GUI plan). |
+| `docs/` | `fix-list.md` (review findings, with open items), `gui-rewrite-plan.md` (GUI plan, with open items). |
+| `third_party/` | doctest (vendored, unmodified). |
+| `CHANGELOG.md` | Changes by release. |
 | `build.bat` | Windows build. |

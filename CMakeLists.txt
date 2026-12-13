@@ -190,10 +190,12 @@ set(UNIT_TEST_SOURCES
   tests/suite_tests.cpp)
 add_executable(unit_tests ${UNIT_TEST_SOURCES})
 target_link_libraries(unit_tests PRIVATE ddr5engine)
+# doctest is vendored (third_party/doctest, unmodified); SYSTEM keeps its warnings out of the 0-warning rule.
+target_include_directories(unit_tests SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/third_party")
 
 set(EXES ddr5test_cli ddr5test_cli_inject unit_tests)
 
-# Hardware measurement for docs/history/FIXES.md #6 (not part of the default build): cmake --build <dir> --target flush_order_bench
+# Hardware measurement for docs/fix-list.md #6 (not part of the default build): cmake --build <dir> --target flush_order_bench
 add_executable(flush_order_bench EXCLUDE_FROM_ALL tools/flush_order_bench.cpp)
 target_link_libraries(flush_order_bench PRIVATE ddr5engine)
 
@@ -223,9 +225,10 @@ foreach(t IN LISTS EXES flush_order_bench)
   endif()
 endforeach()
 
-# Tests: `ctest --output-on-failure` (from the build directory).
+# Tests: `ctest --output-on-failure` (from the build directory); every unit test case is one ctest test.
 enable_testing()
-add_test(NAME unit_tests COMMAND unit_tests)
+include("${CMAKE_SOURCE_DIR}/third_party/doctest/doctest.cmake")
+doctest_discover_tests(unit_tests)
 if(NOT WIN32)
   add_test(NAME selftest COMMAND bash "${CMAKE_SOURCE_DIR}/tools/selftest.sh")
   set_tests_properties(selftest PROPERTIES TIMEOUT 1800 LABELS "slow")

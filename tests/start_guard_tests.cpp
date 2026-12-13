@@ -9,7 +9,7 @@
 #include "gui/start_guard.h"
 
 // try_start (GUI start_run, F2): a throwing step (no memory for the Run
-static void test_start_guard() {
+DOCTEST_TEST_CASE("start_guard.start_guard") {
     std::string why = "stale";
     int ran = 0;
     CHECK(try_start([&] { ran++; }, why) && ran == 1 && why.empty(),
@@ -63,8 +63,4 @@ static void test_start_guard() {
             worker.join();
         CHECK(seen == 7, "the worker must have run on the Run built by the step (saw %d)", seen.load());
     }
-}
-
-void run_start_guard_tests() {
-    test_start_guard();
 }

@@ -7,7 +7,7 @@
 #include "engine/run_parallel.h"
 
 // The loops the algos share (G2): claim_windows, for_jobs, walk_n, walk, walk_pages.
-static void test_job_helpers() {
+DOCTEST_TEST_CASE("run_loops.job_helpers") {
     Logger lg;
     lg.sink = [](const std::string&) {
     };
@@ -145,8 +145,4 @@ static void test_job_helpers() {
         walk_pages(R, 100000, [&](u64) { c++; });
         CHECK(c == 0, "a Stop that is already set must not visit a single page (%llu)", (unsigned long long)c);
     }
-}
-
-void run_run_loops_tests() {
-    test_job_helpers();
 }

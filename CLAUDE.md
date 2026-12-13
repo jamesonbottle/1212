@@ -32,12 +32,15 @@ Clang on Linux, MSVC on Windows.
   - Win32 only in `gui_main/gui_window/gui_text/gui_dpi.cpp` and `app.rc`.
   - `gui_run.cpp`, `gui_model.h`, `gui_layout.h`, `start_guard.h`, `stop_gate.h` are plain C++, built and tested on Linux.
 - `cli/main_cli.cpp`: console front-end.
-- `tests/`: one `<module>_tests.cpp` per source module, `main.cpp`, `test_harness.h` (`CHECK`), `direct_run.h`.
+- `tests/`: doctest; one `<module>_tests.cpp` per source module, `main.cpp`, `test_harness.h` (`CHECK`), `direct_run.h`.
+- `third_party/doctest/`: vendored, unmodified.
 
 ## Conventions
-- New unit test: add it to the module's `run_<module>_tests()`.
-  New test file: list it in `UNIT_TEST_SOURCES` (CMakeLists.txt), declare `run_<module>_tests()` in `test_harness.h`,
-  call it in `main.cpp`.
+- New unit test: add a `DOCTEST_TEST_CASE("<module>.<name>")` to the module's `tests/<module>_tests.cpp`; it registers itself.
+  `CHECK(cond, "printf-style message", ...)` records a failure and goes on. New test file: list it in `UNIT_TEST_SOURCES`
+  (CMakeLists.txt) and nothing else.
+- Run one test: `build/check/out/unit_tests -tc='gen.*'` (`--list-test-cases` lists them). `ctest -LE slow` runs every
+  test case as its own ctest test.
 - New source file: add it to `ENGINE_SOURCES` or the target in CMakeLists.txt.
 - New suite test: edit `suite_data.cpp`. Its keys must be read by the algorithm and listed in `algo_keys()`
   (`test_suite_keys`, `test_shared_key_sets` catch drift).
@@ -46,8 +49,8 @@ Clang on Linux, MSVC on Windows.
 - Windows-only code cannot be compiled here; the CI Windows job is the check.
 
 ## Skip (do not read unless asked)
-- `docs/history/`: change logs (`FIXES.md`, `GUI_REWRITE.md`).
-- `build/`: build output.
+- `docs/`: `fix-list.md`, `gui-rewrite-plan.md` (long plans with open items; read only when working on them).
+- `build/`: build output. `third_party/`: vendored code.
 - Linux tasks: `src/gui/gui_{main,window,text,dpi}.cpp`, `src/gui/app.*`, `src/engine/platform_win.cpp`, `build.bat`.
 - `src/engine/suite_data.cpp` (table) unless changing a test.
 - `tools/selftest.sh`, `tools/inject_checks.sh` (about 400 lines of shell) unless changing them.

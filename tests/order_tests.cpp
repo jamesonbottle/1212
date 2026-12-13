@@ -3,7 +3,7 @@
 #include "engine/order.h"
 
 // Every address order must visit each of the n lines exactly once, ascending and descending.
-static void test_orders() {
+DOCTEST_TEST_CASE("order.orders") {
     const u64 ns[] = {1, 2, 3, 4, 5, 7, 64, 100, 1000, 4096, 5000, 32768, 32768 + 17, 65536 + 4095};
     const struct {
         Order::K k;
@@ -33,8 +33,4 @@ static void test_orders() {
                           (unsigned long long)n, (unsigned long long)stride, down, (unsigned long long)dup,
                           (unsigned long long)oob);
                 }
-}
-
-void run_order_tests() {
-    test_orders();
 }

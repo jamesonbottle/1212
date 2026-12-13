@@ -8,7 +8,7 @@
 #include "engine/suite.h"
 
 // Exceptions: nothing that goes wrong in a worker or in run_suite's own code may end
-static void test_exceptions() {
+DOCTEST_TEST_CASE("run_parallel.exceptions") {
     Logger lg;
     lg.sink = [](const std::string&) {
     };
@@ -81,7 +81,7 @@ static void test_exceptions() {
 }
 
 // Barrier protocol (G1, see run.h): the helper that compares the workers' sync() counts
-static void test_sync_protocol() {
+DOCTEST_TEST_CASE("run_parallel.sync_protocol") {
     CHECK(sync_count_mismatch({}) == -1 && sync_count_mismatch({7}) == -1 && sync_count_mismatch({3, 3, 3}) == -1,
           "equal counts (or no workers) are no mismatch");
     CHECK(sync_count_mismatch({3, 3, 4}) == 2 && sync_count_mismatch({3, 2, 3}) == 1 &&
@@ -118,9 +118,4 @@ static void test_sync_protocol() {
         CHECK(passed == 2 && R.stop.load(),
               "workers of a stopped run may make different numbers of sync() calls (%d passed)", passed.load());
     }
-}
-
-void run_run_parallel_tests() {
-    test_exceptions();
-    test_sync_protocol();
 }

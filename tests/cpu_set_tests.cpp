@@ -5,7 +5,7 @@
 #include "engine/suite.h"
 
 // plat::keep_awake (C1): POSIX has nothing to do
-static void test_cpu_set() {
+DOCTEST_TEST_CASE("cpu_set.cpu_set") {
     using namespace cpuset;
     CHECK(low_bits(0) == 0 && low_bits(1) == 1 && low_bits(63) == (~0ull >> 1) && low_bits(64) == ~0ull &&
               low_bits(70) == ~0ull,
@@ -59,8 +59,4 @@ static void test_cpu_set() {
         CHECK(all, "pin(i) must succeed for i < 2 * ncpu(): the cpu-th allowed CPU, wrapping round");
         CHECK(!neg, "pin(-1) must report not pinned");
     }
-}
-
-void run_cpu_set_tests() {
-    test_cpu_set();
 }

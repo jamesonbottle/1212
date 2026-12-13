@@ -15,7 +15,7 @@
 #include "engine/coverage.h"
 
 // CoverageMap (E2a): one bit per whole 4 KiB page
-static void test_coverage_map() {
+DOCTEST_TEST_CASE("coverage.coverage_map") {
     const u64 P = kPageBytes;
     {
         CoverageMap m;
@@ -117,7 +117,7 @@ static void test_coverage_map() {
 }
 
 // for_pages_except: the maximal runs of pages that avoid the skipped ones.
-static void test_pages_except() {
+DOCTEST_TEST_CASE("coverage.pages_except") {
     auto runs = [](std::vector<u64> skip, u64 pages) {
         std::vector<std::pair<u64, u64>> r;
         for_pages_except(std::move(skip), pages, [&](u64 pg, u64 n) { r.push_back({pg, n}); });
@@ -133,8 +133,8 @@ static void test_pages_except() {
     CHECK(runs({99, 5}, 8) == V({{0, 5}, {6, 2}}), "a page number past the end is ignored");
 }
 
-// The --coverage stop test must be exact and must never wrap (docs/history/FIXES.md #2).
-static void test_coverage_target() {
+// The --coverage stop test must be exact and must never wrap (docs/fix-list.md #2).
+DOCTEST_TEST_CASE("coverage.coverage_target") {
     // The bug: --coverage 281474976710656 on a 256 MB region (65536 pages) wrapped pct * total to 0, so the
     // old covered * 100 >= pct * total stopped the run at 0 % covered.
     const u64 huge = 281474976710656ull; // 2^48
@@ -167,7 +167,7 @@ static void test_coverage_target() {
 
 // E2b: the algos mark the pages they really verified in Run::cover.
 // The coverage texts of the console / log and the GUI (E2e): one decimal, rounded down, exact wording.
-static void test_coverage_text() {
+DOCTEST_TEST_CASE("coverage.coverage_text") {
     CHECK(percent_text(0, 0) == "0.0", "empty map: %s", percent_text(0, 0).c_str());
     CHECK(percent_text(0, 512) == "0.0" && percent_text(512, 512) == "100.0", "ends: %s %s",
           percent_text(0, 512).c_str(), percent_text(512, 512).c_str());
@@ -185,7 +185,7 @@ static void test_coverage_text() {
           covered_text(0, 0, 0.0).c_str());
 }
 
-static void test_coverage_hooks() {
+DOCTEST_TEST_CASE("coverage.coverage_hooks") {
     struct Out {
         u64 covered, total;
         int rc;
@@ -286,12 +286,4 @@ static void test_coverage_hooks() {
         Out c = direct(algo_coherency, {{"seconds", "1"}}, 0);
         CHECK(c.covered == 0, "coherency marked %llu pages", (unsigned long long)c.covered);
     }
-}
-
-void run_coverage_tests() {
-    test_coverage_map();
-    test_pages_except();
-    test_coverage_target();
-    test_coverage_text();
-    test_coverage_hooks();
 }

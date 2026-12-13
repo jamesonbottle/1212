@@ -6,7 +6,7 @@
 #include "engine/seed.h"
 
 // One run seed must determine every random choice (hash seeds, random permutations)
-static void test_seed() {
+DOCTEST_TEST_CASE("seed.seed") {
     CHECK(salt_for(5, 1) == salt_for(5, 1), "salt must be a pure function of (seed, loop)");
     CHECK(salt_for(5, 1) != salt_for(5, 2) && salt_for(5, 1) != salt_for(6, 1) && salt_for(0, 1) != salt_for(0, 2),
           "salt must change with the seed and with the loop");
@@ -37,8 +37,4 @@ static void test_seed() {
           "a different loop must change the hash seeds and the random permutation");
     CHECK(std::set<u64>(a.hash.begin(), a.hash.end()).size() == a.hash.size(),
           "the seeds of one run must differ from each other");
-}
-
-void run_seed_tests() {
-    test_seed();
 }

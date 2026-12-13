@@ -4,7 +4,7 @@
 #include "engine/line_diff.h"
 
 // The pure parts of an error report (line_diff.h) and the status line (run_status.h).
-static void test_line_diff() {
+DOCTEST_TEST_CASE("line_diff.line_diff") {
     const Line zero = {};
     // identical lines differ nowhere
     {
@@ -103,8 +103,4 @@ static void test_line_diff() {
                                  "      qword 7: exp=0000000000000000 act=8000000000000000 xor=8000000000000000\n";
         CHECK(got == want, "error block wrong:\n%s\nwanted:\n%s", got.c_str(), want.c_str());
     }
-}
-
-void run_line_diff_tests() {
-    test_line_diff();
 }

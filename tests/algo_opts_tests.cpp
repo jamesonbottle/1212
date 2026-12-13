@@ -53,7 +53,7 @@ static std::string fill_sig(const FillOpts& o) {
     return s;
 }
 
-static void test_fill_opts() {
+DOCTEST_TEST_CASE("algo_opts.fill_opts") {
     Params none;
     FillOpts d = FillOpts::from(none, test_log);
     CHECK(fill_sig(d) == "0f 0f 00001 w32 r1 p2 s1, d0, m-1,", "fill defaults changed: %s", fill_sig(d).c_str());
@@ -116,7 +116,7 @@ static std::string march_sig(const MarchOpts& o) {
            std::to_string(o.width);
 }
 
-static void test_march_opts() {
+DOCTEST_TEST_CASE("algo_opts.march_opts") {
     std::string said;
     Logger cap;
     cap.sink = [&](const std::string& t) {
@@ -164,7 +164,7 @@ static std::string hammer_sig(const HammerOpts& o) {
     return s + " acts" + std::to_string(o.acts) + " rounds" + std::to_string(o.rounds);
 }
 
-static void test_hammer_opts() {
+DOCTEST_TEST_CASE("algo_opts.hammer_opts") {
     CHECK(hammer_sig(HammerOpts::from(Params())) == "r262144,1048576, a2,9, acts400000 rounds24",
           "hammer defaults changed: %s", hammer_sig(HammerOpts::from(Params())).c_str());
     Params p;
@@ -184,7 +184,7 @@ static std::string copy_sig(const CopyOpts& o) {
     return s + " block" + std::to_string(o.block);
 }
 
-static void test_copy_opts() {
+DOCTEST_TEST_CASE("algo_opts.copy_opts") {
     CHECK(copy_sig(CopyOpts::from(Params())) == "mmemcpy,movsb,ntcopy, block65536", "copy defaults changed: %s",
           copy_sig(CopyOpts::from(Params())).c_str());
     Params p;
@@ -206,7 +206,7 @@ static std::string chase_sig(const ChaseOpts& o) {
     return s + " seeds" + std::to_string(o.seeds);
 }
 
-static void test_chase_opts() {
+DOCTEST_TEST_CASE("algo_opts.chase_opts") {
     CHECK(chase_sig(ChaseOpts::from(Params())) == "mlp12, seeds2", "chase defaults changed: %s",
           chase_sig(ChaseOpts::from(Params())).c_str());
     Params p;
@@ -230,7 +230,7 @@ static std::string rwstorm_sig(const RwstormOpts& o) {
            std::to_string(o.passes);
 }
 
-static void test_rwstorm_opts() {
+DOCTEST_TEST_CASE("algo_opts.rwstorm_opts") {
     CHECK(rwstorm_sig(RwstormOpts::from(Params(), test_log)) == "2f 0f s1, w32 nt0 fl1 p4",
           "rwstorm defaults changed: %s", rwstorm_sig(RwstormOpts::from(Params(), test_log)).c_str());
     Params p;
@@ -254,7 +254,7 @@ static std::string evolve_sig(const EvolveOpts& o) {
            std::to_string(o.cross) + " p" + std::to_string(o.passes) + " per" + std::to_string(o.period);
 }
 
-static void test_evolve_opts() {
+DOCTEST_TEST_CASE("algo_opts.evolve_opts") {
     CHECK(evolve_sig(EvolveOpts::from(Params(), test_log)) == "2f 0f s1, w32 nt0 fl1 x0 p16 per8",
           "evolve defaults changed: %s", evolve_sig(EvolveOpts::from(Params(), test_log)).c_str());
     Params p;
@@ -282,7 +282,7 @@ static std::string probe_sig(const ProbeOpts& o) {
     return s + " n" + std::to_string(o.samples);
 }
 
-static void test_probe_opts() {
+DOCTEST_TEST_CASE("algo_opts.probe_opts") {
     ProbeOpts d = ProbeOpts::from(Params());
     CHECK(d.stride.size() == 19 && d.stride.front() == 64 && d.stride[4] == 1024 && d.stride.back() == 16u << 20 &&
               d.samples == 20000,
@@ -300,7 +300,7 @@ static std::string pagemix_sig(const PagemixOpts& o) {
     return "sec" + std::to_string((long long)o.seconds);
 }
 
-static void test_pagemix_opts() {
+DOCTEST_TEST_CASE("algo_opts.pagemix_opts") {
     CHECK(pagemix_sig(PagemixOpts::from(Params())) == "sec30", "pagemix default changed: %s",
           pagemix_sig(PagemixOpts::from(Params())).c_str());
     Params p;
@@ -318,7 +318,7 @@ static std::string coherency_sig(const CoherencyOpts& o) {
     return s + " inc" + std::to_string(o.inc) + " sec" + std::to_string((long long)o.seconds);
 }
 
-static void test_coherency_opts() {
+DOCTEST_TEST_CASE("algo_opts.coherency_opts") {
     CHECK(coherency_sig(CoherencyOpts::from(Params())) == "l2,8,64, inc1000 sec8", "coherency defaults changed: %s",
           coherency_sig(CoherencyOpts::from(Params())).c_str());
     Params p;
@@ -327,17 +327,4 @@ static void test_coherency_opts() {
           coherency_sig(CoherencyOpts::from(p)).c_str());
     check_opts_keys("Coherency", CoherencyOpts::keys(), {{"inc", "50"}, {"lines", "4"}, {"seconds", "3"}},
                     [](const Params& q) { return coherency_sig(CoherencyOpts::from(q)); });
-}
-
-void run_algo_opts_tests() {
-    test_fill_opts();
-    test_march_opts();
-    test_hammer_opts();
-    test_copy_opts();
-    test_chase_opts();
-    test_rwstorm_opts();
-    test_evolve_opts();
-    test_probe_opts();
-    test_pagemix_opts();
-    test_coherency_opts();
 }

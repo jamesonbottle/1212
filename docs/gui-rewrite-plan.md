@@ -1,10 +1,10 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4, 5, 6 done; 3 and 7-15 open. Same format as `FIXES.md`: each point has a "done when" line.
+Status: points 1, 2, 4, 5, 6 done; 3 and 7-15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
-problems of `FIXES.md` §11 (shows "Finished" after an internal error; no tested size or lock state; silent clamping,
+problems of `fix-list.md` §11 (shows "Finished" after an internal error; no tested size or lock state; silent clamping,
 `_wtoi` parsing; wrong text widening; system-DPI only; weak logoff and second-Ctrl-C handling). Never compiled or run
 by the reviewer.
 
@@ -325,7 +325,7 @@ log and no orphan process.
       `#pragma comment(lib)`.
 - [ ] `app.rc`: version resource as today, plus a real `.ico` instead of `IDI_APPLICATION`.
 - [ ] README GUI section (fields, log location, getting large pages, result texts) and a CI screenshot.
-- [ ] `FIXES.md` §11 ticked off point by point with the commit that did it.
+- [ ] `fix-list.md` §11 ticked off point by point with the commit that did it.
 - [ ] Release-notes line: log file location changed.
 
 **Done when.** A fresh clone builds on Windows with `build.bat`; the README matches the program.

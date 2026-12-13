@@ -8,7 +8,7 @@
 #include "engine/suite.h"
 
 // Run lifecycle seen from the front-end side
-static void test_run_status() {
+DOCTEST_TEST_CASE("run_status.run_status") {
     Settings st;
     st.megabytes = 8;
     st.threads = 2;
@@ -60,7 +60,7 @@ static void test_run_status() {
         Run R(lg);
         R.stop = true; // Stop pressed while the run is still starting up
         int rc = run_suite(st, R);
-        // docs/history/FIXES.md #3: a run stopped before it finished must not look like a pass
+        // docs/fix-list.md #3: a run stopped before it finished must not look like a pass
         CHECK(rc == kExitIncomplete, "run_suite with stop already set must return %d (incomplete), got %d",
               kExitIncomplete, rc);
         CHECK(text.find("[loop") == std::string::npos, "a Stop requested before the start was lost: a test ran");
@@ -81,7 +81,7 @@ static void test_run_status() {
     }
 }
 
-static void test_status_line() {
+DOCTEST_TEST_CASE("run_status.status_line") {
     const std::string got = status_line(12.4, "Solid", 3.46, "12.5", 7, 3);
     const std::string want =
         "  [   12s] Solid" + std::string(45, ' ') + "   3.5 GB/s  cov  12.5%  errors: 7 (this test 3)";
@@ -95,9 +95,4 @@ static void test_status_line() {
           "long name / large numbers: '%s'", big.c_str());
     CHECK(status_line(0, "", 0, "0.0", 0, 0).find("cov   0.0%  errors: 0 (this test 0)") != std::string::npos,
           "empty status line wrong");
-}
-
-void run_run_status_tests() {
-    test_run_status();
-    test_status_line();
 }

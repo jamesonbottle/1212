@@ -14,7 +14,7 @@
 #include "algos/algo.h"
 
 // Evolving data: generation rules and the property that makes a lost write visible
-static void test_evolve() {
+DOCTEST_TEST_CASE("algo.evolve") {
     const u64 seed = 0xABCDEF, maxp = 8, passes = 16, lines = 20000;
     u64 hist[9] = {};
     for (u64 g = 0; g < lines; g++) {
@@ -88,7 +88,7 @@ static void test_evolve() {
 }
 
 // algo_keys() (the registry in algo.cpp) holds the keys the shared helpers build_vars()
-static void test_shared_key_sets() {
+DOCTEST_TEST_CASE("algo.shared_key_sets") {
     using Cfg = std::map<std::string, std::string>;
     auto record = [](const std::function<void(const Params&)>& call) {
         std::set<std::string> seen;
@@ -149,7 +149,7 @@ static void test_shared_key_sets() {
 }
 
 // Values, not only keys: a typo such as "4KB" or "ture" must be reported
-static void test_values() {
+DOCTEST_TEST_CASE("algo.values") {
     struct Good {
         const char* s;
         u64 v;
@@ -281,7 +281,7 @@ static void test_values() {
 
 // G5: hammer and probe are not in the built-in suite: nothing in the CLI or the GUI starts them, they run only from a
 // test someone adds to suite_data.cpp (README, "Extra algorithms"). These checks are what keeps them working.
-static void test_extra_algos() {
+DOCTEST_TEST_CASE("algo.extra_algos") {
     const auto ull = [](u64 v) {
         return (unsigned long long)v;
     };
@@ -329,11 +329,4 @@ static void test_extra_algos() {
         CHECK(s.seconds < 10.0, "probe took %.1f s to stop", s.seconds);
         CHECK(s.untouched && s.errors == 0, "probe stopped mid-sweep changed memory or failed");
     }
-}
-
-void run_algo_tests() {
-    test_evolve();
-    test_shared_key_sets();
-    test_values();
-    test_extra_algos();
 }

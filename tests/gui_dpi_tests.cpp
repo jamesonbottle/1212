@@ -3,7 +3,7 @@
 #include "gui/gui_dpi.h"
 
 // DPI arithmetic of the GUI (per-monitor v2): scaling to the window's DPI and making a reported DPI usable.
-static void test_gui_dpi() {
+DOCTEST_TEST_CASE("gui_dpi.gui_dpi") {
     using namespace ddr5::gui;
     static_assert(kBaseDpi == 96, "100 % scaling is 96 DPI"); // a compile-time fact: CHECK would be warning C4127
     // the usual Windows scale steps: 100, 125, 150, 175, 200, 300 %
@@ -32,8 +32,4 @@ static void test_gui_dpi() {
     // valid_dpi: a failed call (0), nonsense and anything below 96 become 96; real values pass through
     CHECK(valid_dpi(0) == 96 && valid_dpi(-1) == 96 && valid_dpi(95) == 96 && valid_dpi(96) == 96, "valid_dpi floor");
     CHECK(valid_dpi(120) == 120 && valid_dpi(144) == 144 && valid_dpi(480) == 480, "valid_dpi passes real values");
-}
-
-void run_gui_dpi_tests() {
-    test_gui_dpi();
 }

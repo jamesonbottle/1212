@@ -32,7 +32,7 @@ for b in cli cli_inject; do
 done
 
 sec "1. unit tests"
-check "orders, windows, generators, built-in suite" 'timeout $TMO "$OUT/unit_tests" > "$OUT/unit.out" 2>&1 || { grep -E "^FAIL|FAILED" "$OUT/unit.out" | head -40 | grep . || tail -20 "$OUT/unit.out"; false; }'
+check "orders, windows, generators, built-in suite" 'timeout $TMO "$OUT/unit_tests" > "$OUT/unit.out" 2>&1 || { grep -E "ERROR:|logged:|FAILED" "$OUT/unit.out" | head -40 | grep . || tail -20 "$OUT/unit.out"; false; }'
 
 sec "2. clean runs: must report no errors"
 n=0
@@ -310,7 +310,7 @@ else
   done
 fi
 
-sec "4b. exit code and summary of a stopped run (docs/history/FIXES.md #3)"
+sec "4b. exit code and summary of a stopped run (docs/fix-list.md #3)"
 # 4 = stopped early with no errors found so far; the summary must not read like a pass. A stop the user asked for in
 # advance (--minutes) is a finished run (exit 0). Errors found win (exit 1; stop-on-error is checked in section 3).
 check "usage documents exit code 4" '"$OUT/cli" --help | grep -q "4 = stopped early"'

@@ -489,7 +489,7 @@ struct MainWindow::Impl {
             set_text(hTest, kFinished);
     }
 
-    // run.start() could not create the Run or its worker thread (docs/history/FIXES.md F2).
+    // run.start() could not create the Run or its worker thread (docs/fix-list.md F2).
     void abort_start(const std::string& why) {
         set_text(hTest, kCouldNotRun);
         const std::wstring msg = std::wstring(kCouldNotStartPrefix) + ansi_to_wide(why) + kCouldNotStartSuffix;

@@ -6,7 +6,7 @@
 
 // Input checking of the GUI's number fields (gui_model.h): parsing, ranges, the lines under the fields, and the
 // settings built from a checked form. Pure logic, so it runs on every platform.
-static void test_gui_input() {
+DOCTEST_TEST_CASE("gui_model.gui_input") {
     using namespace ddr5::gui;
 
     // parse_number: digits only, blanks at the ends are ignored, nothing is clamped or guessed
@@ -276,8 +276,4 @@ static void test_gui_input() {
     f.threadsText = L"abc"; // never started like this; it must not give nonsense
     s = settings_from_form(f, sys);
     CHECK(s.threads == cpus && s.megabytes >= 64, "an invalid field counts as automatic");
-}
-
-void run_gui_model_tests() {
-    test_gui_input();
 }

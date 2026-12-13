@@ -223,7 +223,7 @@ void algo_march(Run& R, const Params& P) {
                         for (const MOp& op : e.ops) {
                             // A read after another op on the same lines must see DRAM, not the cache: CLFLUSHOPT is
                             // not ordered with a later load, so without a fence the load can be answered from the
-                            // cache or the store buffer (measured: tools/flush_order_bench.cpp, docs/history/FIXES.md
+                            // cache or the store buffer (measured: tools/flush_order_bench.cpp, docs/fix-list.md
                             // #6). Once per op group, so per line only at burst=1.
                             if constexpr (decltype(FLc)::value != 0)
                                 if (prev && op.t == 'r')

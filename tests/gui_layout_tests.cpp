@@ -4,7 +4,7 @@
 #include "gui/gui_layout.h"
 
 // The GUI's control table and rectangles (gui_layout.h): pure geometry, so it is checked here on every platform.
-static void test_gui_layout() {
+DOCTEST_TEST_CASE("gui_layout.gui_layout") {
     using namespace ddr5::gui::layout;
     auto rect_at = [](const Result& res, int i) -> const Rect& {
         return res.rect[static_cast<std::size_t>(i)];
@@ -144,8 +144,4 @@ static void test_gui_layout() {
         CHECK(dw == (grows ? 100 : 0), "control %d: width changed by %d for 100 more pixels", i, dw);
         CHECK(rect_at(wide, i).y == rect_at(a1, i).y, "control %d moved vertically when the window got wider", i);
     }
-}
-
-void run_gui_layout_tests() {
-    test_gui_layout();
 }

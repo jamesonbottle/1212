@@ -4,7 +4,7 @@
 #include "engine/sizing.h"
 
 // Memory sizing and allocation retry (C3, sizing.h): the floor left for the OS, the commit cap
-static void test_sizing() {
+DOCTEST_TEST_CASE("sizing.sizing") {
     using namespace sizing;
     const u64 GB = 1024 * kMB;
     // automatic size: 90% of the free memory while that leaves more than the floor
@@ -131,8 +131,4 @@ static void test_sizing() {
         o = run(0, 2, 10000 * kMB, nullptr, tried, logged);
         CHECK(!o.p && tried.empty() && logged.empty(), "per = 0: no call");
     }
-}
-
-void run_sizing_tests() {
-    test_sizing();
 }
