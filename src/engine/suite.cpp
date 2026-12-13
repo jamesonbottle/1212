@@ -19,6 +19,7 @@
 #include "engine/seed.h"
 #include "engine/sizing.h"
 #include "engine/suite_summary.h"
+#include "engine/run_parallel.h"
 
 namespace ddr5 {
 
@@ -119,13 +120,13 @@ struct SuiteDriver {
             if (s.stressFpu)
                 fpu.start(R.layout.T);
             const double t0 = plat::now();
-            R.progress.tStart.store(t0, std::memory_order_release);
+            R.start_clock(t0);
             run_tests();
             fpu.stop();
             const bool incomplete = stopped_early();
-            SuiteSummary::print_final_summary(
-                R, cfg, SuiteOutcome{plat::now() - t0, incomplete, total, runSeed, failedTests}, failedNames);
-            return R.total.lines ? 1 : incomplete ? kExitIncomplete : 0;
+            print_final_summary(R, cfg, SuiteOutcome{plat::now() - t0, incomplete, total, runSeed, failedTests},
+                                failedNames);
+            return R.run_stats().lines ? 1 : incomplete ? kExitIncomplete : 0;
         } catch (const std::exception& e) { // the guards above have already run
             R.log.emitf("internal error: %s\n", e.what());
             return 3;
@@ -173,8 +174,7 @@ struct SuiteDriver {
     bool open_error_log() {
         if (R.log.sink)
             return true;
-        R.errors.logf = fopen(cfg.logFile.c_str(), "a");
-        if (R.errors.logf)
+        if (R.open_log(cfg.logFile))
             return true;
         R.log.emitf("cannot open log file '%s': %s\n", cfg.logFile.c_str(), strerror(errno));
         if (s.logFileSet)
@@ -182,18 +182,9 @@ struct SuiteDriver {
         R.log.emitf("continuing without it: errors are reported on the console only\n");
         return true;
     }
-    void close_error_log() {
-        if (R.errors.logf)
-            fclose(R.errors.logf);
-        R.errors.logf = nullptr;
-    }
+    void close_error_log() { R.close_log(); }
 
-    void configure_run() {
-        R.cfg = cfg;
-        R.layout.T = cfg.threads > 0 ? cfg.threads : std::max(1, plat::ncpu());
-        R.progress.stopCoverage = s.coverageStop;
-        R.progress.stopSeconds = s.minutes * 60.0;
-    }
+    void configure_run() { R.configure(cfg, s.coverageStop, s.minutes * 60.0); }
 
     // How much memory to test: the requested size (default 90% of the free memory)
     bool size_region() {
@@ -326,11 +317,8 @@ struct SuiteDriver {
                 failedTests++;
                 if (std::find(failedNames.begin(), failedNames.end(), sel[ti].name) == failedNames.end())
                     failedNames.push_back(sel[ti].name);
-                SuiteSummary::print_failure_detail(R, bad, total);
-                R.total.lines += bad;
-                R.total.bits += R.st.bits.load();
-                for (int b = 0; b < 48; b++)
-                    R.total.abit[b] += R.st.abit[b].load();
+                print_failure_detail(R, bad, total);
+                R.add_test_to_total();
             }
         }
     }
@@ -338,23 +326,17 @@ struct SuiteDriver {
     // One test of one loop: resets the per-test state
     u64 run_one_test(u64 loop, size_t ti) {
         TestDef& t = sel[ti];
-        R.testName = t.name;
-        R.st.clear();
-        R.progress.done = 0;
-        R.progress.vbytes = 0;
-        R.errors.firstErrTest = -1;
-        R.progress.tTestStart = plat::now();
-        R.set_label(t.name);
+        R.begin_test(t.name);
         R.log.emitf("[loop %llu  %zu/%zu] %s\n", (unsigned long long)loop, ti + 1, sel.size(), t.name.c_str());
         double ts = plat::now();
         algos().at(t.algo())(R, t.p);
         double el = plat::now() - ts;
-        u64 bad = R.st.lines.load();
+        u64 bad = R.test_errors();
         // coverage is the whole run's so far (4 KiB virtual pages, every line compared); passes are this test's
         R.log.emitf("    %s  %.1fs  %.1f GB/s avg   %s\n", bad ? "FAIL" : (R.stop ? "STOP" : "pass"), el,
-                    (double)R.progress.done.load() / 1e9 / std::max(el, 1e-9),
+                    (double)R.progress_view().done.load() / 1e9 / std::max(el, 1e-9),
                     covered_text(R.cover.pages_covered(), R.cover.pages_total(),
-                                 (double)R.progress.vbytes.load() / (double)total)
+                                 (double)R.progress_view().vbytes.load() / (double)total)
                         .c_str());
         return bad;
     }
@@ -363,7 +345,7 @@ struct SuiteDriver {
     // it was done. A --coverage target or --minutes limit sets stopReason: that run ended as the user asked.
     // (A stop that arrives just as the last test ends also counts: the run cannot tell, and "stopped" is the safe
     // word.)
-    bool stopped_early() const { return R.stop.load() && R.progress.stopReason.empty(); }
+    bool stopped_early() const { return R.stop.load() && R.progress_view().stopReason.empty(); }
 };
 
 int run_suite(const Settings& s, Run& R) {

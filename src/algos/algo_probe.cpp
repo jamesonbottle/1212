@@ -2,6 +2,7 @@
 #include "algos/algo_probe.h"
 #include "engine/gen.h"
 #include "engine/lineio.h"
+#include "engine/run_parallel.h"
 #include <algorithm>
 
 namespace ddr5 {

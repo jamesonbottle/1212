@@ -87,7 +87,7 @@ static void test_evolve() {
     }
 }
 
-// algo_keys() (algo.cpp) holds, by hand, the keys the shared helpers build_vars()
+// algo_keys() (the registry in algo.cpp) holds the keys the shared helpers build_vars()
 static void test_shared_key_sets() {
     using Cfg = std::map<std::string, std::string>;
     auto record = [](const std::function<void(const Params&)>& call) {

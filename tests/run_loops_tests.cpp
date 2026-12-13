@@ -4,6 +4,7 @@
 #include <chrono>
 #include <thread>
 #include "engine/run_loops.h"
+#include "engine/run_parallel.h"
 
 // The loops the algos share (G2): claim_windows, for_jobs, walk_n, walk, walk_pages.
 static void test_job_helpers() {

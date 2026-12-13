@@ -1,6 +1,6 @@
 #pragma once
 // run_parallel.h - Run::parallel: starts the workers, the barrier, and the exception and pinning handling around them.
-// Included at the end of run.h.
+// Include it where R.parallel is called; run.h only declares it.
 #include <atomic>
 #include <barrier>
 #include <exception>

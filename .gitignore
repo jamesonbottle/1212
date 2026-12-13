@@ -1,4 +1,3 @@
-# Build trees and run output. The binaries tracked in build/ are not covered by these rules.
-/build/cmake/
-/build/check/
+# Build output (binaries, build trees) and logs.
+/build/
 *.log

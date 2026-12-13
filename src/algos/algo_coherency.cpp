@@ -3,6 +3,7 @@
 #include "engine/gen.h"
 #include "engine/inject.h"
 #include "engine/lineio.h"
+#include "engine/run_parallel.h"
 #include <algorithm>
 #include <atomic>
 #include <cstring>

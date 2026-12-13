@@ -2,6 +2,8 @@
 #include "algos/algo_hammer.h"
 #include "engine/gen.h"
 #include "engine/lineio.h"
+#include "engine/run_parallel.h"
+#include "engine/run_loops.h"
 
 namespace ddr5 {
 

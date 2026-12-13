@@ -1,7 +1,7 @@
 #pragma once
-// run.h - Run (the state of one run and the algo-facing API), Run::parallel, and the loop helpers
-// for_jobs / walk_n / walk / walk_pages. The data model is in run_data.h, the error-line logic in line_diff.h,
-// the status-line text in run_status.h.
+// run.h - Run (the state of one run and the algo-facing API). Run::parallel is defined in run_parallel.h and the
+// loop helpers (for_jobs, walk_n, walk, walk_pages) are in run_loops.h; both include this file. The data model is
+// in run_data.h, the error-line logic in line_diff.h, the status-line text in run_status.h.
 #include <algorithm>
 #include <atomic>
 #include <exception>
@@ -157,9 +157,22 @@ struct Run {
     }
     u64 error_count() const { return errors.errTotal.load(); }
 
+    // run owner (run_suite): set the run up, bracket every test, tear down
+    void configure(const Cfg& c, u64 stopCoverage, double stopSeconds);
+    bool open_log(const std::string& path); // false: the file cannot be opened
+    void close_log();
+    void start_clock(double t0) { progress.tStart.store(t0, std::memory_order_release); }
+    void begin_test(const std::string& name); // resets the per-test statistics and counters
+    u64 test_errors() const { return st.lines.load(); }
+    void add_test_to_total(); // after a failed test: its lines, bits and address-bit counts join the run's
+
+    // read-only views for the reports
+    const Stats& test_stats() const { return st; }   // this test's error statistics
+    const Stats& run_stats() const { return total; } // the whole run's
+    const Progress& progress_view() const { return progress; }
+    const ErrorSink& errors_view() const { return errors; }
+
   private:
-    friend struct SuiteDriver;  // suite.cpp: the implementation of run_suite
-    friend struct SuiteSummary; // suite_summary.cpp: the end-of-run report reads the statistics
     // The steps of report() (run.cpp): count the bad line in the statistics, count what a re-read showed,
     // then write the finished text to the console and the log.
     u64 count_error(const LineDiff& d, u64 off, double tnow); // returns the number of bad lines of this test
@@ -188,8 +201,3 @@ static_assert(!std::is_copy_constructible_v<Run> && !std::is_copy_assignable_v<R
               "Run is shared by address between the workers, the barrier and the front-end");
 
 } // namespace ddr5
-
-// Run::parallel and the loop helpers are templates, so their definitions live in headers of their own; reading
-// the Run API above does not mean reading them.
-#include "engine/run_loops.h"
-#include "engine/run_parallel.h"

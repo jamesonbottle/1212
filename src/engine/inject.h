@@ -29,8 +29,8 @@ void pagemix_final_stop(Run& R, int tid, u64 pg);
 void coherency_extra(u8* mem, int tid);
 
 // E2f: the audit of the coverage map (audit_line is declared in audit.h)
-void audit_begin(Run& R);  // after the region is allocated and the map sized: starts a clean audit
-void audit_report(Run& R); // end of the run: prints one "audit:" line comparing the map with the audit
+void audit_begin(Run& R);        // after the region is allocated and the map sized: starts a clean audit
+void audit_report(const Run& R); // end of the run: prints one "audit:" line comparing the map with the audit
 // Fill verify of window `vw`: 0 = verify and mark as usual; with DDR5TEST_SKIP_WINDOW set, thread 0's first
 // window is skipped: 1 = no verify and no mark (a window the algo really skipped), 2 = no verify but still
 // marked (a lie, so the audit must catch it).

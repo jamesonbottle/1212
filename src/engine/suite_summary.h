@@ -21,12 +21,10 @@ struct SuiteOutcome {
     int failedTests; // failing test runs, counting repeats over loops
 };
 
-// What run_suite prints about errors. A friend of Run: it reads the statistics and the progress.
-struct SuiteSummary {
-    // What the failed test found: counts, where in the address space, which DQ lanes / beats
-    static void print_failure_detail(Run& R, u64 bad, u64 regionBytes);
-    static void print_final_summary(Run& R, const Cfg& cfg, const SuiteOutcome& o,
-                                    const std::vector<std::string>& failedNames);
-};
+// What run_suite prints about errors; both only read the Run.
+// What the failed test found: counts, where in the address space, which DQ lanes / beats
+void print_failure_detail(const Run& R, u64 bad, u64 regionBytes);
+void print_final_summary(const Run& R, const Cfg& cfg, const SuiteOutcome& o,
+                         const std::vector<std::string>& failedNames);
 
 } // namespace ddr5

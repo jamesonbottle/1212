@@ -1,6 +1,6 @@
 #pragma once
-// run_loops.h - the loops algos run inside Run::parallel: for_jobs, walk_n, walk, walk_pages. Included at the end of
-// run.h.
+// run_loops.h - the loops algos run inside Run::parallel: for_jobs, walk_n, walk, walk_pages. Include it where they are
+// used.
 #include "engine/run.h"
 
 namespace ddr5 {

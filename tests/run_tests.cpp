@@ -2,6 +2,7 @@
 #include "test_harness.h"
 #include <sstream>
 #include "engine/run.h"
+#include "engine/run_parallel.h"
 
 // Window rotation: the windows of one chunk together cover every line (no never-tested tail)
 static void test_windows() {

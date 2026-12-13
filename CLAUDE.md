@@ -14,18 +14,18 @@ Clang on Linux, MSVC on Windows.
 - Manual build: `cmake -S . -B build/check/cmake -G Ninja -DCMAKE_CXX_COMPILER=clang++
   -DDDR5_OUTPUT_DIR=$PWD/build/check/out`. Targets: `ddr5test_cli ddr5test_cli_inject unit_tests ddr5gui_logic`.
   Test binary: `build/check/out/unit_tests`.
-- Default output dir is `build/`, which holds tracked binaries: do not build there.
+- Default output dir is `build/` (untracked).
 
 ## Layout (`src/`; includes are rooted there: `#include "engine/run.h"`)
 - `engine/`: everything except algorithms and front-ends.
-  - run loop and API: `run.h`, `run.cpp`, `run_data.h`; templates `run_loops.h` (for_jobs, walk*), `run_parallel.h`.
+  - run loop and API: `run.h`, `run.cpp`, `run_data.h`; templates `run_loops.h` (for_jobs, walk*) and `run_parallel.h` (Run::parallel) are included by their users, not by run.h.
   - suite: `suite.*` (selection, driver), `suite_summary.*` (end-of-run report), `fpu.*` (--fpu stress); `params.*`, `seed.*`, `sizing.h`.
   - data generators `gen.*`, address orders `order.*`, `coverage.h`, line access and flush `lineio.h`, `flush.*`.
   - OS layer: `platform.h`, `platform_posix.cpp`, `platform_win.cpp`; CPU checks `cpu_check.*`, `cpu_set.h`.
   - `suite_data.cpp`: built-in test table, data only.
   - `inject.*`, `audit.h`: fault-injection hooks, only in the `*_inject` targets.
     A program links `ddr5engine` or `ddr5engine_inject`, never both.
-- `algos/`: `algo.h` (registry, shared helpers, `IoOpts`), `algo.cpp` (`algo_keys()` lists each algorithm's keys by hand).
+- `algos/`: `algo.h` (registry, shared helpers, `IoOpts`), `algo.cpp` (registry: one row per algorithm with its entry point and keys).
   - One `algo_<name>.{h,cpp}` per algorithm: fill march hammer copy chase rwstorm evolve probe pagemix coherency.
   - Each header holds the entry point, `<Name>Opts` and private helpers.
 - `gui/`: Windows GUI.
@@ -47,7 +47,7 @@ Clang on Linux, MSVC on Windows.
 
 ## Skip (do not read unless asked)
 - `docs/history/`: change logs (`FIXES.md`, `GUI_REWRITE.md`).
-- `build/`: tracked binaries and build trees.
+- `build/`: build output.
 - Linux tasks: `src/gui/gui_{main,window,text,dpi}.cpp`, `src/gui/app.*`, `src/engine/platform_win.cpp`, `build.bat`.
 - `src/engine/suite_data.cpp` (table) unless changing a test.
 - `tools/selftest.sh`, `tools/inject_checks.sh` (about 400 lines of shell) unless changing them.

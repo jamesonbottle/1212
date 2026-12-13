@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <cstring>
 #include "engine/lineio.h"
+#include "engine/platform.h"
 
 namespace ddr5 {
 
@@ -104,6 +105,37 @@ void Run::write_error_log(const std::string& text) {
                   "counted and reported here\n",
                   e ? strerror(e) : "write error");
     }
+}
+
+void Run::configure(const Cfg& c, u64 stopCoverage, double stopSeconds) {
+    cfg = c;
+    layout.T = c.threads > 0 ? c.threads : std::max(1, plat::ncpu());
+    progress.stopCoverage = stopCoverage;
+    progress.stopSeconds = stopSeconds;
+}
+bool Run::open_log(const std::string& path) {
+    errors.logf = fopen(path.c_str(), "a");
+    return errors.logf != nullptr;
+}
+void Run::close_log() {
+    if (errors.logf)
+        fclose(errors.logf);
+    errors.logf = nullptr;
+}
+void Run::begin_test(const std::string& name) {
+    testName = name;
+    st.clear();
+    progress.done = 0;
+    progress.vbytes = 0;
+    errors.firstErrTest = -1;
+    progress.tTestStart = plat::now();
+    set_label(name);
+}
+void Run::add_test_to_total() {
+    total.lines += st.lines.load();
+    total.bits += st.bits.load();
+    for (int b = 0; b < 48; b++)
+        total.abit[b] += st.abit[b].load();
 }
 
 } // namespace ddr5

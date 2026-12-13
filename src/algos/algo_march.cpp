@@ -6,6 +6,8 @@
 #include "engine/gen.h"
 #include "engine/inject.h"
 #include "engine/lineio.h"
+#include "engine/run_parallel.h"
+#include "engine/run_loops.h"
 
 namespace ddr5 {
 

@@ -56,7 +56,7 @@ void audit_begin(Run& R) {
     g_audit.base = R.layout.region;
 }
 
-void audit_report(Run& R) {
+void audit_report(const Run& R) {
     const u64 pages = R.cover.pages_total();
     if (!g_audit.base || !pages) {
         R.log.emitf("audit: no region\n");

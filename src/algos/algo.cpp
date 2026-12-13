@@ -13,6 +13,7 @@
 #include <atomic>
 #include "engine/gen.h"
 #include "engine/lineio.h"
+#include "engine/run_loops.h"
 
 namespace ddr5 {
 
@@ -80,15 +81,8 @@ bool disturb_possible(Run& R, u64 wl, const char* what) {
     return false;
 }
 
-const std::map<std::string, AlgoFn>& algos() {
-    static const std::map<std::string, AlgoFn> table = {
-        {"fill", algo_fill},       {"march", algo_march},        {"hammer", algo_hammer}, {"copy", algo_copy},
-        {"chase", algo_chase},     {"rwstorm", algo_rwstorm},    {"evolve", algo_evolve}, {"probe", algo_probe},
-        {"pagemix", algo_pagemix}, {"coherency", algo_coherency}};
-    return table;
-}
-
-// the keys each algo understands A key in suite_data.cpp that no algo reads would be ignored without
+// The registry: one row per algo, its entry point and the test keys it understands (a key in suite_data.cpp that
+// no algo reads would be ignored without a word). A new algo is added here and nowhere else.
 using Keys = std::set<std::string>;
 static Keys keys_of(std::initializer_list<Keys> parts) {
     Keys all;
@@ -96,26 +90,44 @@ static Keys keys_of(std::initializer_list<Keys> parts) {
         all.insert(p.begin(), p.end());
     return all;
 }
+namespace {
+struct Registry {
+    std::map<std::string, AlgoFn> fns;
+    std::map<std::string, Keys> keys;
+    Registry() {
+        const Keys common = {"algo", "quick", "enabled"};
+        const Keys data = {"data", "seed", "seeds", "sat_width", "style", "victims", "pattern", "altshift", "modulo"};
+        const Keys window = {"window_mb"};
+        const Keys stride = {"stride"};
+        auto add = [&](const char* name, AlgoFn fn, Keys k) {
+            fns[name] = fn;
+            keys[name] = std::move(k);
+        };
+        add("fill", algo_fill, keys_of({common, data, window, stride, FillOpts::keys()}));
+        add("march", algo_march, keys_of({common, data, window, stride, MarchOpts::keys()}));
+        add("hammer", algo_hammer, keys_of({common, data, window, HammerOpts::keys()}));
+        add("copy", algo_copy, keys_of({common, data, window, CopyOpts::keys()}));
+        add("chase", algo_chase, keys_of({common, window, ChaseOpts::keys()}));
+        add("rwstorm", algo_rwstorm, keys_of({common, data, window, stride, RwstormOpts::keys()}));
+        add("evolve", algo_evolve, keys_of({common, data, window, stride, EvolveOpts::keys()}));
+        add("probe", algo_probe, keys_of({common, ProbeOpts::keys()}));
+        add("pagemix", algo_pagemix, keys_of({common, PagemixOpts::keys()}));
+        add("coherency", algo_coherency, keys_of({common, CoherencyOpts::keys()}));
+    }
+};
+const Registry& registry() {
+    static const Registry r;
+    return r;
+}
+} // namespace
+
+const std::map<std::string, AlgoFn>& algos() {
+    return registry().fns;
+}
 const Keys& algo_keys(const std::string& algo) {
     static const Keys none;
-    static const Keys common = {"algo", "quick", "enabled"};
-    static const Keys data = {"data",    "seed",    "seeds",    "sat_width", "style",
-                              "victims", "pattern", "altshift", "modulo"};
-    static const Keys window = {"window_mb"};
-    static const Keys stride = {"stride"};
-    static const std::map<std::string, Keys> table = {
-        {"fill", keys_of({common, data, window, stride, FillOpts::keys()})},
-        {"march", keys_of({common, data, window, stride, MarchOpts::keys()})},
-        {"evolve", keys_of({common, data, window, stride, EvolveOpts::keys()})},
-        {"rwstorm", keys_of({common, data, window, stride, RwstormOpts::keys()})},
-        {"copy", keys_of({common, data, window, CopyOpts::keys()})},
-        {"hammer", keys_of({common, data, window, HammerOpts::keys()})},
-        {"chase", keys_of({common, window, ChaseOpts::keys()})},
-        {"probe", keys_of({common, ProbeOpts::keys()})},
-        {"pagemix", keys_of({common, PagemixOpts::keys()})},
-        {"coherency", keys_of({common, CoherencyOpts::keys()})}};
-    auto i = table.find(algo);
-    return i == table.end() ? none : i->second;
+    auto i = registry().keys.find(algo);
+    return i == registry().keys.end() ? none : i->second;
 }
 
 // A key the test set itself must be one its algo understands.
