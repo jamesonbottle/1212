@@ -28,6 +28,12 @@ skip() {
   [ "$V" = 1 ] && printf '  SKIP  %s\n' "$1"
   return 0
 }
+# want TAG: is section TAG selected? (ONLY is a list of tags separated by spaces or commas; empty = all)
+want() {
+  [ -z "${ONLY:-}" ] && return 0
+  case " ${ONLY//,/ } " in *" $1 "*) return 0 ;; esac
+  return 1
+}
 check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 # report_done WHAT [WHERE]: WHERE is shown on failure (where the outputs are)
 report_done() {

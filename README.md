@@ -118,6 +118,7 @@ tools/check.sh                       # format + build + unit tests; one line on 
 bash tools/selftest.sh               # Linux self-test; prints FAIL lines and one final line (VERBOSE=1: every check)
 SAN=address,undefined bash tools/selftest.sh
 SAN=thread bash tools/selftest.sh
+ONLY="2b 4b" bash tools/selftest.sh   # only these sections (also `ctest -L slow`: one ctest test per section)
 ctest --output-on-failure            # from the build directory
 tools/ci_failures.sh [RUN_ID]        # failing lines of a CI run (default: latest of this branch; needs gh)
 ```

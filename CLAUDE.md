@@ -8,7 +8,8 @@ Clang on Linux, MSVC on Windows.
 - `tools/format.sh [--check]`: clang-format 18. CI checks with 18; the script prefers `clang-format-18`,
   else set `CLANG_FORMAT=clang-format-18`.
 - `bash tools/selftest.sh`: slow (minutes). Prints FAIL lines and one final line; `VERBOSE=1` lists every check.
-  `SAN=address,undefined` or `SAN=thread` for sanitizers.
+  `SAN=address,undefined` or `SAN=thread` for sanitizers; `ONLY="2b 3"` runs just those sections (also `ctest -L slow`,
+  one ctest test per section).
 - `tools/ci_failures.sh [RUN_ID]`: only the failing lines of the latest CI run of this branch (needs `gh`).
   Never dump raw CI logs.
 - Manual build: `cmake -S . -B build/check/cmake -G Ninja -DCMAKE_CXX_COMPILER=clang++

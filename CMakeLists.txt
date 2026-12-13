@@ -230,8 +230,13 @@ enable_testing()
 include("${CMAKE_SOURCE_DIR}/third_party/doctest/doctest.cmake")
 doctest_discover_tests(unit_tests)
 if(NOT WIN32)
-  add_test(NAME selftest COMMAND bash "${CMAKE_SOURCE_DIR}/tools/selftest.sh")
-  set_tests_properties(selftest PROPERTIES TIMEOUT 1800 LABELS "slow")
+  # tools/selftest.sh, one ctest test per section (the build step runs in each; ctest runs them one after another).
+  foreach(sec IN ITEMS 1 2 2b 2c 2d 2e 2f 2g 3 3b 4 4b)
+    add_test(NAME selftest.${sec}
+             COMMAND ${CMAKE_COMMAND} -E env ONLY=${sec} OUT=${CMAKE_BINARY_DIR}/selftest
+                     bash "${CMAKE_SOURCE_DIR}/tools/selftest.sh")
+    set_tests_properties(selftest.${sec} PROPERTIES TIMEOUT 1800 LABELS "slow")
+  endforeach()
 endif()
 
 foreach(t IN LISTS EXES)
