@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4, 5, 6, 7, 9 done; 3, 8 and 10-15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4-9 done; 3 and 10-15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -235,16 +235,26 @@ visible.
 ## 8. Worker thread and messages
 
 **Fix.**
-- [ ] One worker `std::thread` started inside a `try` as the engine's `try_start` helper allows (failed start reported,
+- [x] One worker `std::thread` started inside a `try` as the engine's `try_start` helper allows (failed start reported,
       not fatal); always joined before `Run` is destroyed.
-- [ ] Worker ends with `PostMessageW(WM_APP_RUN_DONE)` carrying a pointer to a heap result struct (not a bare `int`);
+- [x] Worker ends with `PostMessageW(WM_APP_RUN_DONE)` carrying a pointer to a heap result struct (not a bare `int`);
       UI thread takes ownership; no leak if the post fails.
-- [ ] Progress polled every 500 ms by `WM_TIMER` from `Run::status()` (thread-safe); timer may stop while minimised; the
+- [x] Progress polled every 500 ms by `WM_TIMER` from `Run::status()` (thread-safe); timer may stop while minimised; the
       GUI must not slow the test.
-- [ ] GUI thread holds the log mutex only to copy the last line.
-- [ ] Worker never touches a control.
+- [x] GUI thread holds the log mutex only to copy the last line.
+- [x] Worker never touches a control.
 
 **Done when.** 100 consecutive start/stop cycles in a debug build show no leak and no deadlock.
+
+**Status: done.** `gui_run.start_stop_cycles` with `DDR5_GUI_CYCLES=100` is clean under ASan+UBSan with leak detection and
+under TSan on Linux (10 cycles by default: each costs 250 ms of the engine's monitor loop). Eight start/stop cycles in
+the window under Wine. No Windows debug-CRT leak check yet (point 14). Changes:
+- The worker posts a `RunDone` (exit code, last engine line) that the UI thread owns. It is allocated before the thread
+  starts. If the post fails the result is kept and `WM_TIMER` picks it up; a result still queued at `WM_DESTROY` is freed.
+- Two locks in `GuiRun`: the UI takes only the one for the text in memory, never the one held during file writes.
+- `GuiRun`'s destructor asks a run that is still going to stop before joining it.
+- The timer reads `Run::status()` once per tick. It keeps running while minimised (the error beep needs it).
+- Already in place: one worker started through `try_start`, joined before `Run` is destroyed, no control access.
 
 ## 9. Stop, close, logoff, Ctrl-C
 

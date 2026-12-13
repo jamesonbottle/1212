@@ -33,7 +33,7 @@ using layout::Result;
 
 namespace {
 
-const UINT kRunDone = WM_APP + 1; // the worker is done; wParam = exit code of run_suite
+const UINT kRunDone = WM_APP + 1; // the worker is done; lParam = RunDone*, owned by the receiver
 const UINT_PTR kTimerId = 1;
 // How long the end of the Windows session is held for the run to stop; Windows itself complains after 5 seconds.
 constexpr std::chrono::milliseconds kSessionEndWait{4000};
@@ -398,10 +398,8 @@ struct MainWindow::Impl {
         RedrawWindow(wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
     }
 
-    UiState state() const {
-        const bool allocated = run.has_run() && run.status().tStart > 0;
-        return ui_state(gate.running(), gate.stopping(), allocated, outcome);
-    }
+    // The run's counters, read once for everything that is shown from them.
+    Run::Status snapshot() const { return run.has_run() ? run.status() : Run::Status{}; }
 
     DoneInfo done_info() const {
         DoneInfo d;
@@ -413,16 +411,17 @@ struct MainWindow::Impl {
     }
 
     // Start/Stop, the locked fields and the status line all follow from the state (ui_view in gui_model.h).
-    void apply_view() {
+    void apply_view() { apply_view(snapshot()); }
+
+    void apply_view(const Run::Status& st) {
         UiInput in;
-        in.state = state();
+        in.state = ui_state(gate.running(), gate.stopping(), st.tStart > 0, outcome);
         in.formOk = formOk;
         in.forceOffered = gate.force_offered();
         in.closing = gate.closing();
         in.outcome = outcome;
         in.done = done_info();
-        if (run.has_run())
-            in.testName = utf8_to_wide(run.status().label);
+        in.testName = utf8_to_wide(st.label);
         const UiView v = ui_view(in);
         for (HWND h : lockWhileRunning)
             EnableWindow(h, v.fieldsEnabled);
@@ -551,15 +550,13 @@ struct MainWindow::Impl {
         update_output();
         if (gate.running())
             gate.tick(plat::now()); // may offer Force quit
-        show_run_values();
-        apply_view();
+        const Run::Status st = snapshot();
+        show_run_values(st);
+        apply_view(st);
     }
 
     // Memory, time, pages and errors of the current or last run.
-    void show_run_values() {
-        Run::Status st{};
-        if (run.has_run())
-            st = run.status();
+    void show_run_values(const Run::Status& st) {
         const MemoryView mem = memory_view(st.regionBytes, st.locked, st.largePages);
         set_text(hTested, mem.tested);
         set_text(hLocked, mem.locked);
@@ -619,8 +616,13 @@ struct MainWindow::Impl {
         lastErr = 0;
         stopRequested = false;
         endT = 0;
-        const bool started = run.start(
-            s, log_paths(), [target](int rc) { PostMessageW(target, kRunDone, static_cast<WPARAM>(rc), 0); }, why);
+        const auto post_done = [target](std::unique_ptr<RunDone>& done) {
+            if (!PostMessageW(target, kRunDone, 0, reinterpret_cast<LPARAM>(done.get())))
+                return false;                  // WM_TIMER picks it up
+            static_cast<void>(done.release()); // the message owns it now
+            return true;
+        };
+        const bool started = run.start(s, log_paths(), post_done, why);
         if (!started) {
             abort_start(why);
             return;
@@ -679,11 +681,19 @@ struct MainWindow::Impl {
             DestroyWindow(wnd);
     }
 
-    void on_run_done(int rc, bool closing) {
-        const std::string last = run.finish(); // joins the worker, closes the log
+    // The run reported its end (by message, or picked up by the timer when the message could not be posted).
+    void handle_done(const RunDone& done) {
+        const StopGate::Act a = gate.on_run_done();
+        on_run_done(done, a == StopGate::Act::CloseNow);
+        apply_gate(a);
+    }
+
+    void on_run_done(const RunDone& done, bool closing) {
+        const std::string& last = done.lastMessage;
+        run.finish(); // joins the worker, closes the log
         release_shutdown_block();
         endT = plat::now();
-        outcome = outcome_of(rc, stopRequested);
+        outcome = outcome_of(done.exitCode, stopRequested);
         refresh();
         // A box only for "could not start"; everything else is in the status line and the Output box. None while the
         // user is closing the window.
@@ -843,8 +853,12 @@ struct MainWindow::Impl {
                 return static_cast<LRESULT>(MAKELONG(ID_START, DC_HASDEFID));
             return 0;
         case WM_TIMER:
-            if (wp == kTimerId)
-                refresh();
+            if (wp == kTimerId) {
+                if (const std::unique_ptr<RunDone> lost = run.take_undelivered())
+                    handle_done(*lost); // may close the window
+                else
+                    refresh();
+            }
             return 0;
         case WM_NOTIFY: {
             const NMHDR* n = reinterpret_cast<const NMHDR*>(lp);
@@ -885,9 +899,9 @@ struct MainWindow::Impl {
                 copy_result();
             return 0;
         case kRunDone: {
-            const StopGate::Act a = gate.on_run_done();
-            on_run_done(static_cast<int>(wp), a == StopGate::Act::CloseNow);
-            apply_gate(a);
+            const std::unique_ptr<RunDone> done(reinterpret_cast<RunDone*>(lp));
+            if (done)
+                handle_done(*done);
             return 0;
         }
         case WM_CTLCOLORSTATIC: {
@@ -926,6 +940,8 @@ struct MainWindow::Impl {
             KillTimer(h, kTimerId);
             release_shutdown_block();
             run.close_log();
+            for (MSG m{}; PeekMessageW(&m, h, kRunDone, kRunDone, PM_REMOVE);) // a result nobody will read any more
+                delete reinterpret_cast<RunDone*>(m.lParam);
             PostQuitMessage(0);
             return 0;
         }

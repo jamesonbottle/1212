@@ -32,15 +32,20 @@ std::string header_line(const Settings& s) {
 } // namespace
 
 GuiRun::~GuiRun() {
+    request_stop(); // only matters if the window went away with a run still going
     if (worker_.joinable())
         worker_.join();
 }
 
 void GuiRun::open_log(const LogPaths& paths, const Settings& s) {
     std::lock_guard<std::mutex> l(logMu_);
-    lastLine_.clear();
-    output_.clear();
-    ++outputVersion_;
+    {
+        std::lock_guard<std::mutex> o(outMu_);
+        lastLine_.clear();
+        output_.clear();
+        undelivered_.reset();
+        ++outputVersion_;
+    }
     logFailed_ = false;
     logPlace_ = LogPlace::Exe;
     if (log_.is_open())
@@ -59,7 +64,10 @@ void GuiRun::open_log(const LogPaths& paths, const Settings& s) {
         }
     }
     const std::string header = header_line(s);
-    append_output(header);
+    {
+        std::lock_guard<std::mutex> o(outMu_);
+        append_output(header);
+    }
     if (log_.is_open()) {
         log_ << header;
         log_.flush();
@@ -78,26 +86,34 @@ void GuiRun::append_output(const std::string& text) {
 }
 
 std::string GuiRun::output() const {
-    std::lock_guard<std::mutex> l(logMu_);
+    std::lock_guard<std::mutex> o(outMu_);
     return output_;
 }
 
 // The Logger's sink: the engine calls it from its worker threads.
 void GuiRun::write_log(const std::string& text) {
-    std::lock_guard<std::mutex> l(logMu_);
-    append_output(text);
+    std::lock_guard<std::mutex> l(logMu_); // held over both, so the file and the output box have the same order
+    {
+        std::lock_guard<std::mutex> o(outMu_);
+        append_output(text);
+        const size_t e = text.find_last_not_of("\r\n");
+        if (e != std::string::npos) {
+            size_t b = text.find_last_of('\n', e);
+            b = b == std::string::npos ? 0 : b + 1;
+            lastLine_ = text.substr(b, e - b + 1);
+        }
+    }
     if (log_.is_open()) {
         log_ << text;
         log_.flush();
         if (!log_)
             logFailed_ = true;
     }
-    const size_t e = text.find_last_not_of("\r\n");
-    if (e != std::string::npos) {
-        size_t b = text.find_last_of('\n', e);
-        b = b == std::string::npos ? 0 : b + 1;
-        lastLine_ = text.substr(b, e - b + 1);
-    }
+}
+
+std::unique_ptr<RunDone> GuiRun::take_undelivered() {
+    std::lock_guard<std::mutex> o(outMu_);
+    return std::move(undelivered_);
 }
 
 bool GuiRun::start(const Settings& s, const LogPaths& paths, DoneFn onDone, std::string& why) {
@@ -120,26 +136,36 @@ bool GuiRun::start(const Settings& s, const LogPaths& paths, DoneFn onDone, std:
             [&] {
                 run = std::make_unique<Run>(logger_);
                 Run* r = run.get();
-                worker = std::thread([this, s, r, onDone] {
+                // made here, so that the worker has nothing to allocate to say that it is done
+                auto result = std::make_unique<RunDone>();
+                worker = std::thread([this, s, r, onDone, done = std::move(result)]() mutable {
                     // run_suite reports its own exceptions; this is for what gets past it, which would otherwise end
-                    // the process without a word
-                    int rc = 3; // internal error (suite.h)
+                    // the process without a word. The exit code stays 3 (internal error) then.
                     try {
-                        rc = run_suite(s, *r);
+                        done->exitCode = run_suite(s, *r);
                     } catch (const std::exception& e) {
                         write_log(std::string("internal error: ") + e.what() + "\n");
                     } catch (...) {
                         write_log("internal error: unknown exception\n");
                     }
+                    try {
+                        std::lock_guard<std::mutex> o(outMu_);
+                        done->lastMessage = lastLine_;
+                    } catch (...) {} // no memory for the text: the exit code still gets through
                     ended_ = true;
-                    if (onDone)
-                        onDone(rc);
+                    if (onDone && !onDone(done)) {
+                        std::lock_guard<std::mutex> o(outMu_);
+                        undelivered_ = std::move(done);
+                    }
                 });
             },
             why)) {
         std::lock_guard<std::mutex> l(logMu_);
         const std::string line = "run did not start: " + why + "\n";
-        append_output(line);
+        {
+            std::lock_guard<std::mutex> o(outMu_);
+            append_output(line);
+        }
         if (log_.is_open()) {
             log_ << line; // best effort, the header line is already there
             log_.close();
@@ -170,16 +196,11 @@ bool GuiRun::wait_ended(std::chrono::milliseconds limit) const {
     return true;
 }
 
-std::string GuiRun::finish() {
+void GuiRun::finish() {
     if (worker_.joinable())
         worker_.join();
     busy_ = false;
-    std::string last;
-    std::lock_guard<std::mutex> l(logMu_);
-    last = lastLine_;
-    if (log_.is_open())
-        log_.close();
-    return last;
+    close_log();
 }
 
 void GuiRun::close_log() {

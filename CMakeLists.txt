@@ -176,6 +176,7 @@ set(UNIT_TEST_SOURCES
   tests/gui_dpi_tests.cpp
   tests/gui_layout_tests.cpp
   tests/gui_model_tests.cpp
+  tests/gui_run_tests.cpp
   tests/line_diff_tests.cpp
   tests/order_tests.cpp
   tests/platform_tests.cpp
@@ -204,6 +205,7 @@ target_link_libraries(flush_order_bench PRIVATE ddr5engine)
 add_library(ddr5gui_logic STATIC src/gui/gui_run.cpp)
 target_include_directories(ddr5gui_logic PUBLIC src)
 target_link_libraries(ddr5gui_logic PUBLIC ddr5engine)
+target_link_libraries(unit_tests PRIVATE ddr5gui_logic) # tests/gui_run_tests.cpp
 
 if(WIN32)
   enable_language(RC)

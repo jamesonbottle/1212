@@ -24,13 +24,20 @@ struct LogPaths {
     std::filesystem::path fallback;
 };
 
+// What the worker hands to the UI thread when run_suite() has returned.
+struct RunDone {
+    int exitCode = 3;        // run_suite()'s (suite.h); 3 = internal error
+    std::string lastMessage; // the last line the engine wrote: the reason shown when a run could not start
+};
+
 class GuiRun {
   public:
-    // Called on the worker thread with the exit code of run_suite() when it returns. It must only post a message.
-    using DoneFn = std::function<void(int)>;
+    // Called on the worker thread when run_suite() has returned; it must only post a message. It takes the result and
+    // returns true, or returns false and leaves it: the result then waits for take_undelivered().
+    using DoneFn = std::function<bool(std::unique_ptr<RunDone>&)>;
 
     GuiRun() = default;
-    ~GuiRun(); // joins the worker: the Run must outlive it
+    ~GuiRun(); // stops and joins the worker: the Run must outlive it
     GuiRun(const GuiRun&) = delete;
     GuiRun& operator=(const GuiRun&) = delete;
 
@@ -57,9 +64,11 @@ class GuiRun {
     // Adds a line of the front-end's own to the log and the output text.
     void note(const std::string& line) { write_log(line + "\n"); }
 
-    // UI thread, after the done message arrived: joins the worker and closes the log. Returns the last line the
-    // engine wrote (the reason shown when a run could not start).
-    std::string finish();
+    // UI thread, after the run reported its end: joins the worker and closes the log.
+    void finish();
+
+    // The result of a run whose DoneFn could not deliver it (a full message queue), once; else null.
+    std::unique_ptr<RunDone> take_undelivered();
 
     // Closes the log if it is open (window destroyed).
     void close_log();
@@ -75,7 +84,7 @@ class GuiRun {
   private:
     void open_log(const LogPaths& paths, const Settings& s);
     void write_log(const std::string& text);
-    void append_output(const std::string& text); // logMu_ must be held
+    void append_output(const std::string& text); // outMu_ must be held
 
     Logger logger_; // declared before run_, so it outlives it
     std::unique_ptr<Run> run_;
@@ -83,10 +92,14 @@ class GuiRun {
     std::atomic<bool> busy_{false};
     std::atomic<bool> ended_{true}; // run_suite() of the current run has returned
 
-    mutable std::mutex logMu_; // guards log_, lastLine_ and output_ (the engine writes from its worker threads)
+    // Two locks, so that the UI never waits for the disk: logMu_ is held while the file is written, outMu_ only while
+    // text is copied in or out. The engine writes from its worker threads. Order: logMu_, then outMu_.
+    std::mutex logMu_; // guards log_
     std::ofstream log_;
+    mutable std::mutex outMu_; // guards lastLine_, output_ and undelivered_
     std::string lastLine_;
     std::string output_;
+    std::unique_ptr<RunDone> undelivered_;
     std::atomic<u64> outputVersion_{0};
     LogPlace logPlace_ = LogPlace::Exe;
     std::atomic<bool> logFailed_{false};
