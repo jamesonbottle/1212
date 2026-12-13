@@ -112,6 +112,7 @@ bool GuiRun::start(const Settings& s, const LogPaths& paths, DoneFn onDone, std:
     logger_.sink = [this](const std::string& text) {
         write_log(text);
     };
+    ended_ = false;
     // Everything that can throw (the Run's memory, the OS refusing a new thread) happens here
     std::unique_ptr<Run> run;
     std::thread worker;
@@ -130,6 +131,7 @@ bool GuiRun::start(const Settings& s, const LogPaths& paths, DoneFn onDone, std:
                     } catch (...) {
                         write_log("internal error: unknown exception\n");
                     }
+                    ended_ = true;
                     if (onDone)
                         onDone(rc);
                 });
@@ -142,6 +144,7 @@ bool GuiRun::start(const Settings& s, const LogPaths& paths, DoneFn onDone, std:
             log_ << line; // best effort, the header line is already there
             log_.close();
         }
+        ended_ = true;
         run_.reset(); // the values of an earlier run must not pass for this one's
         return false;
     }
@@ -155,6 +158,16 @@ void GuiRun::request_stop() {
     if (!busy_.load() || !run_)
         return;
     run_->stop = true;
+}
+
+bool GuiRun::wait_ended(std::chrono::milliseconds limit) const {
+    const auto deadline = std::chrono::steady_clock::now() + limit;
+    while (!ended_.load()) {
+        if (std::chrono::steady_clock::now() >= deadline)
+            return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    return true;
 }
 
 std::string GuiRun::finish() {

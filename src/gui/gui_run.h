@@ -3,6 +3,7 @@
 // No Win32 calls: the window passes in the log paths and a callback for "the run is done", so this compiles (and is
 // checked by CI) on every platform.
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -49,6 +50,13 @@ class GuiRun {
     std::string output() const;
     u64 output_version() const { return outputVersion_.load(); }
 
+    // Waits at most `limit` for run_suite() to return; false if it has not. Only for the end of the Windows session,
+    // where the process may be ended as soon as the window has answered: everywhere else the UI never waits.
+    bool wait_ended(std::chrono::milliseconds limit) const;
+
+    // Adds a line of the front-end's own to the log and the output text.
+    void note(const std::string& line) { write_log(line + "\n"); }
+
     // UI thread, after the done message arrived: joins the worker and closes the log. Returns the last line the
     // engine wrote (the reason shown when a run could not start).
     std::string finish();
@@ -73,6 +81,7 @@ class GuiRun {
     std::unique_ptr<Run> run_;
     std::thread worker_;
     std::atomic<bool> busy_{false};
+    std::atomic<bool> ended_{true}; // run_suite() of the current run has returned
 
     mutable std::mutex logMu_; // guards log_, lastLine_ and output_ (the engine writes from its worker threads)
     std::ofstream log_;

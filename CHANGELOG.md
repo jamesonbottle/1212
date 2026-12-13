@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- GUI: logoff and shutdown stop a running test and close the log; closing the window twice no longer force-quits.
 - GUI: shows the tested memory, lock state and large pages; new Output tab with copy to clipboard; each way a run can
   end has its own status text; group boxes are painted correctly.
 - Sources moved to `src/engine`, `src/algos`, `src/gui`, `src/cli`; `run.h`, `suite.cpp` and the unit tests split by module.

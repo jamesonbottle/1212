@@ -31,14 +31,16 @@ class StopGate {
         return offered_ ? Act::ForceExit : Act::None;
     }
 
-    // The user closed the window (X, Alt+F4, system menu).
+    // The user closed the window (X, Alt+F4, Esc, system menu). Never ends the process: closing again while the run
+    // is still stopping only brings up the Force quit offer, and the Force quit button is the one way to kill.
     Act on_close(double now) {
         if (!running_)
             return Act::CloseNow;
         closing_ = true;
         if (!stopping_)
             return begin_stop(now);
-        return offered_ ? Act::ForceExit : Act::None;
+        offered_ = true;
+        return Act::None;
     }
 
     // Called from the UI timer.

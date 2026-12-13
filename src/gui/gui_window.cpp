@@ -3,6 +3,7 @@
 // are moved to the rectangles that layout::compute() returns for the window's font; no pixel position is written here.
 #include "gui/gui_window.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -34,6 +35,8 @@ namespace {
 
 const UINT kRunDone = WM_APP + 1; // the worker is done; wParam = exit code of run_suite
 const UINT_PTR kTimerId = 1;
+// How long the end of the Windows session is held for the run to stop; Windows itself complains after 5 seconds.
+constexpr std::chrono::milliseconds kSessionEndWait{4000};
 const COLORREF kErrorRed = RGB(200, 0, 0); // the one custom colour: the error count while it is above zero
 
 // A font the window created and has to delete.
@@ -143,6 +146,7 @@ struct MainWindow::Impl {
     u64 lastErr = 0;
     bool stopRequested = false;
     bool formOk = true;                    // every field is valid (Start is enabled only then)
+    bool shutdownBlocked = false;          // a shutdown block reason is set (only while a run is going)
     RunOutcome outcome = RunOutcome::None; // of the last run
     u64 shownOutput = 0;                   // GuiRun::output_version() of the text in the Output box
     StopGate gate;                         // Stop / close rules (stop_gate.h)
@@ -623,6 +627,8 @@ struct MainWindow::Impl {
         }
         outcome = RunOutcome::None;
         gate.on_run_start();
+        // Shown by Windows if stopping the run holds up a shutdown; when the call fails there is just no text.
+        shutdownBlocked = ShutdownBlockReasonCreate(wnd, kShutdownReason) != FALSE;
         InvalidateRect(hErr, nullptr, TRUE);
         refresh();
     }
@@ -633,6 +639,27 @@ struct MainWindow::Impl {
         stopRequested = true;
         run.request_stop();
         apply_view();
+    }
+
+    void release_shutdown_block() {
+        if (shutdownBlocked)
+            ShutdownBlockReasonDestroy(wnd);
+        shutdownBlocked = false;
+    }
+
+    // WM_ENDSESSION: logoff or shutdown is certain, and the process may be ended as soon as this returns. So the run is
+    // stopped and given a few seconds to write its summary, and the log is closed. (Waiting is safe here: the worker
+    // only posts messages.)
+    void on_session_end() {
+        if (!run.busy())
+            return;
+        run.note(kLogSessionEnd);
+        apply_gate(gate.on_close(plat::now()));
+        if (run.wait_ended(kSessionEndWait))
+            run.close_log();
+        else
+            run.try_close_log(); // every write was flushed; a log that is busy is left as it is
+        release_shutdown_block();
     }
 
     // The way out of a stop that does not finish (one long OS call, a wedged run)
@@ -654,6 +681,7 @@ struct MainWindow::Impl {
 
     void on_run_done(int rc, bool closing) {
         const std::string last = run.finish(); // joins the worker, closes the log
+        release_shutdown_block();
         endT = plat::now();
         outcome = outcome_of(rc, stopRequested);
         refresh();
@@ -880,11 +908,23 @@ struct MainWindow::Impl {
             return DefWindowProcW(h, msg, wp, lp);
         case WM_CLOSE:
             apply_gate(gate.on_close(plat::now()));
-            if (gate.running())
+            if (gate.running()) {
+                // the Force quit button is on the Testing page: show it when it is offered
+                if (gate.force_offered() && TabCtrl_GetCurSel(tab) != 0) {
+                    TabCtrl_SetCurSel(tab, 0);
+                    show_page(0);
+                }
                 apply_view();
+            }
+            return 0;
+        case WM_ENDSESSION: // WM_QUERYENDSESSION is left to DefWindowProc, which agrees: a cancelled shutdown stops
+                            // nothing
+            if (wp)
+                on_session_end();
             return 0;
         case WM_DESTROY:
             KillTimer(h, kTimerId);
+            release_shutdown_block();
             run.close_log();
             PostQuitMessage(0);
             return 0;

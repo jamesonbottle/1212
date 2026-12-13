@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4, 5, 6, 7 done; 3 and 8-15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4, 5, 6, 7, 9 done; 3, 8 and 10-15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -249,19 +249,29 @@ visible.
 ## 9. Stop, close, logoff, Ctrl-C
 
 **Fix.**
-- [ ] Keep `StopGate` (unit-tested); the GUI reports events to it and executes its answer.
-- [ ] `WM_CLOSE` while running: request stop, show "Stopping, then closing...", close when the run is done; after the
+- [x] Keep `StopGate` (unit-tested); the GUI reports events to it and executes its answer.
+- [x] `WM_CLOSE` while running: request stop, show "Stopping, then closing...", close when the run is done; after the
       delay offer Force quit, as today.
-- [ ] `WM_QUERYENDSESSION`/`WM_ENDSESSION` (logoff, shutdown): request stop, flush and close the log, let Windows
+- [x] `WM_QUERYENDSESSION`/`WM_ENDSESSION` (logoff, shutdown): request stop, flush and close the log, let Windows
       continue; block shutdown only a few seconds; `ShutdownBlockReasonCreate` only while a run is active, released
       afterwards.
-- [ ] A second request while stopping (second click, second close) never starts a second stop; it only moves the gate to
+- [x] A second request while stopping (second click, second close) never starts a second stop; it only moves the gate to
       the Force-quit offer.
-- [ ] `TerminateProcess` only from the explicit Force quit.
-- [ ] Console Ctrl-C does not apply to a `WIN32` program; no handler (drop it from the old notes).
+- [x] `TerminateProcess` only from the explicit Force quit.
+- [x] Console Ctrl-C does not apply to a `WIN32` program; no handler (drop it from the old notes).
 
 **Done when.** Closing the window, pressing Stop twice, logoff and Task Manager kill during a run each leave a complete
 log and no orphan process.
+
+**Status: done.** Linux `tools/check.sh` passes; logoff tried under Wine (`wineboot --end-session` during a run: summary
+in the log, process gone). Not tried on a real machine. Changes:
+- `WM_ENDSESSION`: notes it in the log, requests the stop, waits up to 4 s for `run_suite` to return
+  (`GuiRun::wait_ended`, the one place the UI thread waits), closes the log. `WM_QUERYENDSESSION` is left to
+  `DefWindowProc`, so a shutdown that is cancelled does not stop the test.
+- `ShutdownBlockReasonCreate` while a run is active, destroyed when it ends.
+- `StopGate`: closing again while stopping now offers Force quit at once and never ends the process (before: a second
+  close after 3 s did). Only the Force quit button calls `TerminateProcess`.
+- Already in place: close during a run, no console Ctrl-C handler, log flushed on every write.
 
 ## 10. Log file
 

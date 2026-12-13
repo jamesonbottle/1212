@@ -32,21 +32,24 @@ TEST_CASE("stop_gate.stop_gate") {
         g.on_run_start();
         CHECK_MESSAGE((g.on_close(5) == Act::RequestStop && g.closing() && g.stopping()),
                       "close during a run must request the stop, not close");
-        CHECK_MESSAGE(g.on_close(6) == Act::None, "second close inside the delay is ignored");
+        CHECK_MESSAGE((g.on_close(6) == Act::None && g.force_offered()), "a second close only offers Force quit");
         CHECK_MESSAGE(g.on_run_done() == Act::CloseNow, "window must close when the run has ended");
     }
-    { // second close after the delay forces
+    { // closing again never ends the process: only the Force quit button does
         StopGate g(3.0);
         g.on_run_start();
         CHECK_MESSAGE(g.on_close(0) == Act::RequestStop, "first close");
         CHECK_MESSAGE(g.tick(3.5), "force offered");
-        CHECK_MESSAGE(g.on_close(4) == Act::ForceExit, "second close after the delay must end the process");
+        CHECK_MESSAGE(g.on_close(4) == Act::None, "a second close after the delay must not end the process");
+        CHECK_MESSAGE(g.on_close(5) == Act::None, "nor a third");
+        CHECK_MESSAGE(g.on_stop_click(6) == Act::ForceExit, "Force quit does");
     }
     {
         StopGate g(3.0);
         g.on_run_start();
         CHECK_MESSAGE(g.on_stop_click(1) == Act::RequestStop, "stop");
-        CHECK_MESSAGE((g.on_close(2) == Act::None && g.closing()), "close after Stop: no second request, remembered");
+        CHECK_MESSAGE((g.on_close(2) == Act::None && g.closing() && g.force_offered()),
+                      "close after Stop: no second request, remembered, Force quit offered");
         CHECK_MESSAGE(g.on_run_done() == Act::CloseNow, "closes when done");
     }
     {
