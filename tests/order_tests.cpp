@@ -3,7 +3,7 @@
 #include "engine/order.h"
 
 // Every address order must visit each of the n lines exactly once, ascending and descending.
-DOCTEST_TEST_CASE("order.orders") {
+TEST_CASE("order.orders") {
     const u64 ns[] = {1, 2, 3, 4, 5, 7, 64, 100, 1000, 4096, 5000, 32768, 32768 + 17, 65536 + 4095};
     const struct {
         Order::K k;
@@ -29,8 +29,9 @@ DOCTEST_TEST_CASE("order.orders") {
                         if (seen[p]++)
                             dup++;
                     }
-                    CHECK(!dup && !oob, "order=%s n=%llu stride=%llu down=%d dup=%llu out-of-range=%llu", kd.name,
-                          (unsigned long long)n, (unsigned long long)stride, down, (unsigned long long)dup,
-                          (unsigned long long)oob);
+                    CHECK_MESSAGE((!dup && !oob), "order=" << kd.name << " n=" << (unsigned long long)n
+                                                           << " stride=" << (unsigned long long)stride
+                                                           << " down=" << down << " dup=" << (unsigned long long)dup
+                                                           << " out-of-range=" << (unsigned long long)oob);
                 }
 }

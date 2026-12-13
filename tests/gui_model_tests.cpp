@@ -6,7 +6,7 @@
 
 // Input checking of the GUI's number fields (gui_model.h): parsing, ranges, the lines under the fields, and the
 // settings built from a checked form. Pure logic, so it runs on every platform.
-DOCTEST_TEST_CASE("gui_model.gui_input") {
+TEST_CASE("gui_model.gui_input") {
     using namespace ddr5::gui;
 
     // parse_number: digits only, blanks at the ends are ignored, nothing is clamped or guessed
@@ -41,12 +41,14 @@ DOCTEST_TEST_CASE("gui_model.gui_input") {
     };
     for (const P& c : cases) {
         const ParsedNumber r = parse_number(c.text);
-        CHECK(r.kind == c.kind && r.value == c.value, "parse_number(\"%ls\"): kind %d value %llu", c.text,
-              static_cast<int>(r.kind), static_cast<unsigned long long>(r.value));
+        CHECK_MESSAGE((r.kind == c.kind && r.value == c.value),
+                      "parse_number(\"" << wtext(c.text) << "\"): kind " << static_cast<int>(r.kind) << " value "
+                                        << static_cast<unsigned long long>(r.value));
     }
     // a very long paste is judged like any other text, whole
-    CHECK(parse_number(std::wstring(100000, L'7')).kind == NumberKind::TooBig, "100000 digits are too big");
-    CHECK(parse_number(std::wstring(100000, L'x')).kind == NumberKind::NotANumber, "100000 letters are no number");
+    CHECK_MESSAGE(parse_number(std::wstring(100000, L'7')).kind == NumberKind::TooBig, "100000 digits are too big");
+    CHECK_MESSAGE(parse_number(std::wstring(100000, L'x')).kind == NumberKind::NotANumber,
+                  "100000 letters are no number");
 
     // Threads: 1 .. cpus, empty = every CPU, no silent change
     const int cpus = 8;
@@ -71,15 +73,18 @@ DOCTEST_TEST_CASE("gui_model.gui_input") {
     };
     for (const T& c : thr) {
         const FieldCheck r = check_threads(c.text, cpus);
-        CHECK(r.state == c.state && r.value == c.value && r.min == 1 && r.max == 8,
-              "check_threads(\"%ls\"): state %d value %llu range %llu..%llu", c.text, static_cast<int>(r.state),
-              static_cast<unsigned long long>(r.value), static_cast<unsigned long long>(r.min),
-              static_cast<unsigned long long>(r.max));
-        CHECK(r.ok() == (c.state == FieldState::Automatic || c.state == FieldState::Valid), "ok() of \"%ls\"", c.text);
+        CHECK_MESSAGE((r.state == c.state && r.value == c.value && r.min == 1 && r.max == 8),
+                      "check_threads(\"" << wtext(c.text) << "\"): state " << static_cast<int>(r.state) << " value "
+                                         << static_cast<unsigned long long>(r.value) << " range "
+                                         << static_cast<unsigned long long>(r.min) << ".."
+                                         << static_cast<unsigned long long>(r.max));
+        CHECK_MESSAGE(r.ok() == (c.state == FieldState::Automatic || c.state == FieldState::Valid),
+                      "ok() of \"" << wtext(c.text) << "\"");
     }
-    CHECK(check_threads(L"1", 1).state == FieldState::Valid && check_threads(L"2", 1).state == FieldState::TooLarge,
-          "one CPU: 1 is the only thread count");
-    CHECK(check_threads(L"1", 0).state == FieldState::Valid, "a failed CPU count still allows one thread");
+    CHECK_MESSAGE(
+        (check_threads(L"1", 1).state == FieldState::Valid && check_threads(L"2", 1).state == FieldState::TooLarge),
+        "one CPU: 1 is the only thread count");
+    CHECK_MESSAGE(check_threads(L"1", 0).state == FieldState::Valid, "a failed CPU count still allows one thread");
 
     // Megabytes: 64 .. what sizing::plan allows (and not more than the machine has)
     SystemInfo sys;
@@ -89,27 +94,32 @@ DOCTEST_TEST_CASE("gui_model.gui_input") {
     sys.availCommit = 20ull << 30;
     const u64 planMB = sizing::plan(std::numeric_limits<u64>::max(), sys.availPhys, sys.availCommit).bytes >> 20;
     const u64 maxMB = max_manual_megabytes(sys);
-    CHECK(maxMB == planMB && maxMB >= 64 && maxMB < sys.totalMB, "manual maximum %llu, plan allows %llu",
-          static_cast<unsigned long long>(maxMB), static_cast<unsigned long long>(planMB));
+    CHECK_MESSAGE((maxMB == planMB && maxMB >= 64 && maxMB < sys.totalMB),
+                  "manual maximum " << static_cast<unsigned long long>(maxMB) << ", plan allows "
+                                    << static_cast<unsigned long long>(planMB));
     const std::wstring atMax = std::to_wstring(maxMB), overMax = std::to_wstring(maxMB + 1);
-    CHECK(check_megabytes(L"64", false, sys).state == FieldState::Valid, "64 MB is the least");
-    CHECK(check_megabytes(L"63", false, sys).state == FieldState::TooSmall, "63 MB is too small");
-    CHECK(check_megabytes(L"0", false, sys).state == FieldState::TooSmall, "0 MB is too small");
-    CHECK(check_megabytes(atMax, false, sys).state == FieldState::Valid, "the maximum itself is valid");
-    CHECK(check_megabytes(overMax, false, sys).state == FieldState::TooLarge, "one more than the maximum");
-    CHECK(check_megabytes(L"99999999999999999999999", false, sys).state == FieldState::TooLarge, "a huge number");
-    CHECK(check_megabytes(L"abc", false, sys).state == FieldState::NotANumber, "letters");
-    CHECK(check_megabytes(L"-5", false, sys).state == FieldState::NotANumber, "a minus sign");
-    CHECK(check_megabytes(L"12 34", false, sys).state == FieldState::NotANumber, "a pasted \"12 34\"");
-    CHECK(check_megabytes(L"", false, sys).state == FieldState::Automatic, "empty is automatic");
-    CHECK(check_megabytes(L"abc", true, sys).state == FieldState::Automatic, "program-filled text is not input");
-    CHECK(check_megabytes(L"4096", false, sys).value == 4096, "a valid size keeps its value");
+    CHECK_MESSAGE(check_megabytes(L"64", false, sys).state == FieldState::Valid, "64 MB is the least");
+    CHECK_MESSAGE(check_megabytes(L"63", false, sys).state == FieldState::TooSmall, "63 MB is too small");
+    CHECK_MESSAGE(check_megabytes(L"0", false, sys).state == FieldState::TooSmall, "0 MB is too small");
+    CHECK_MESSAGE(check_megabytes(atMax, false, sys).state == FieldState::Valid, "the maximum itself is valid");
+    CHECK_MESSAGE(check_megabytes(overMax, false, sys).state == FieldState::TooLarge, "one more than the maximum");
+    CHECK_MESSAGE(check_megabytes(L"99999999999999999999999", false, sys).state == FieldState::TooLarge,
+                  "a huge number");
+    CHECK_MESSAGE(check_megabytes(L"abc", false, sys).state == FieldState::NotANumber, "letters");
+    CHECK_MESSAGE(check_megabytes(L"-5", false, sys).state == FieldState::NotANumber, "a minus sign");
+    CHECK_MESSAGE(check_megabytes(L"12 34", false, sys).state == FieldState::NotANumber, "a pasted \"12 34\"");
+    CHECK_MESSAGE(check_megabytes(L"", false, sys).state == FieldState::Automatic, "empty is automatic");
+    CHECK_MESSAGE(check_megabytes(L"abc", true, sys).state == FieldState::Automatic,
+                  "program-filled text is not input");
+    CHECK_MESSAGE(check_megabytes(L"4096", false, sys).value == 4096, "a valid size keeps its value");
     {
         SystemInfo noFree = sys; // the free-memory query failed: only the machine's total limits
         noFree.availPhys = noFree.availCommit = 0;
-        CHECK(max_manual_megabytes(noFree) == sys.totalMB, "without free-memory numbers the total is the limit");
+        CHECK_MESSAGE(max_manual_megabytes(noFree) == sys.totalMB,
+                      "without free-memory numbers the total is the limit");
         noFree.totalMB = 0;
-        CHECK(max_manual_megabytes(noFree) == kMinMegabytes, "without any numbers the range is just the minimum");
+        CHECK_MESSAGE(max_manual_megabytes(noFree) == kMinMegabytes,
+                      "without any numbers the range is just the minimum");
     }
 
     // the whole form: one bad field blocks, the other still reports
@@ -118,38 +128,43 @@ DOCTEST_TEST_CASE("gui_model.gui_input") {
     f.megabytesText = L"1024";
     f.megabytesAuto = false;
     FormCheck c = validate_form(f, sys);
-    CHECK(c.ok() && c.runThreads == 4 && c.runMegabytes == 1024, "valid form: %d threads, %llu MB", c.runThreads,
-          static_cast<unsigned long long>(c.runMegabytes));
+    CHECK_MESSAGE((c.ok() && c.runThreads == 4 && c.runMegabytes == 1024),
+                  "valid form: " << c.runThreads << " threads, " << static_cast<unsigned long long>(c.runMegabytes)
+                                 << " MB");
     f.threadsText = L"abc";
     c = validate_form(f, sys);
-    CHECK(!c.ok() && c.megabytes.ok() && !c.threads.ok(), "bad threads block Start, megabytes are still fine");
+    CHECK_MESSAGE((!c.ok() && c.megabytes.ok() && !c.threads.ok()),
+                  "bad threads block Start, megabytes are still fine");
     f.threadsText = L"4";
     f.megabytesText = L"12 34";
     c = validate_form(f, sys);
-    CHECK(!c.ok() && !c.megabytes.ok() && c.threads.ok(), "bad megabytes block Start, threads are still fine");
+    CHECK_MESSAGE((!c.ok() && !c.megabytes.ok() && c.threads.ok()),
+                  "bad megabytes block Start, threads are still fine");
     f.threadsText = L"0";
     c = validate_form(f, sys);
-    CHECK(!c.megabytes.ok() && !c.threads.ok(), "both fields can be bad at once");
+    CHECK_MESSAGE((!c.megabytes.ok() && !c.threads.ok()), "both fields can be bad at once");
 
     // automatic: empty threads = every CPU; the size follows the thread count and says where it comes from
     f = FormValues();
     f.threadsText = L"";
     f.megabytesText = L"";
     c = validate_form(f, sys);
-    CHECK(c.ok() && c.runThreads == cpus, "empty threads run every CPU");
-    CHECK(c.runMegabytes == auto_megabytes(cpus, sys.availPhys, sys.availCommit), "automatic size");
-    CHECK(c.autoSource == AutoSource::PercentOfFree, "8 GB free: 90 %% of it is the limit");
+    CHECK_MESSAGE((c.ok() && c.runThreads == cpus), "empty threads run every CPU");
+    CHECK_MESSAGE(c.runMegabytes == auto_megabytes(cpus, sys.availPhys, sys.availCommit), "automatic size");
+    CHECK_MESSAGE(c.autoSource == AutoSource::PercentOfFree, "8 GB free: 90 % of it is the limit");
     {
         SystemInfo lowFree = sys;
         lowFree.availPhys = 2ull << 30; // 90 % of 2 GB is more than 2 GB minus 512 MB
-        CHECK(auto_megabytes_source(cpus, lowFree) == AutoSource::FreeMinusFloor, "little free memory: minus 512 MB");
+        CHECK_MESSAGE(auto_megabytes_source(cpus, lowFree) == AutoSource::FreeMinusFloor,
+                      "little free memory: minus 512 MB");
         SystemInfo lowCommit = sys;
         lowCommit.availCommit = 1ull << 30;
-        CHECK(auto_megabytes_source(cpus, lowCommit) == AutoSource::CommitLimit, "commit limit is the smaller one");
+        CHECK_MESSAGE(auto_megabytes_source(cpus, lowCommit) == AutoSource::CommitLimit,
+                      "commit limit is the smaller one");
         SystemInfo none = sys;
         none.availPhys = none.availCommit = 0;
-        CHECK(auto_megabytes_source(cpus, none) == AutoSource::Minimum, "nothing free: the 64 MB floor");
-        CHECK(auto_megabytes(cpus, 0, 0) == kMinMegabytes, "automatic size never below 64 MB");
+        CHECK_MESSAGE(auto_megabytes_source(cpus, none) == AutoSource::Minimum, "nothing free: the 64 MB floor");
+        CHECK_MESSAGE(auto_megabytes(cpus, 0, 0) == kMinMegabytes, "automatic size never below 64 MB");
     }
 
     // the lines under the fields: what is wrong, and the range that is valid
@@ -160,37 +175,41 @@ DOCTEST_TEST_CASE("gui_model.gui_input") {
     f.megabytesText = overMax;
     f.megabytesAuto = false;
     c = validate_form(f, sys);
-    CHECK(has(threads_hint(c), L"Too large") && has(threads_hint(c), L"8"), "threads over the CPUs: say the most");
-    CHECK(has(megabytes_hint(c), L"Too large") && has(megabytes_hint(c), atMax),
-          "megabytes over the plan: say the most");
+    CHECK_MESSAGE((has(threads_hint(c), L"Too large") && has(threads_hint(c), L"8")),
+                  "threads over the CPUs: say the most");
+    CHECK_MESSAGE((has(megabytes_hint(c), L"Too large") && has(megabytes_hint(c), atMax)),
+                  "megabytes over the plan: say the most");
     f.threadsText = L"0";
     f.megabytesText = L"1";
     c = validate_form(f, sys);
-    CHECK(has(threads_hint(c), L"Too small") && has(threads_hint(c), L"1"), "0 threads: say the least");
-    CHECK(has(megabytes_hint(c), L"Too small") && has(megabytes_hint(c), L"64"), "1 MB: say the least");
+    CHECK_MESSAGE((has(threads_hint(c), L"Too small") && has(threads_hint(c), L"1")), "0 threads: say the least");
+    CHECK_MESSAGE((has(megabytes_hint(c), L"Too small") && has(megabytes_hint(c), L"64")), "1 MB: say the least");
     f.threadsText = L"abc";
     f.megabytesText = L"-5";
     c = validate_form(f, sys);
-    CHECK(has(threads_hint(c), L"Whole number") && has(threads_hint(c), L"1 to 8"), "letters: say the range");
-    CHECK(has(megabytes_hint(c), L"Whole number") && has(megabytes_hint(c), L"64 to " + atMax),
-          "a minus sign: say the range");
+    CHECK_MESSAGE((has(threads_hint(c), L"Whole number") && has(threads_hint(c), L"1 to 8")), "letters: say the range");
+    CHECK_MESSAGE((has(megabytes_hint(c), L"Whole number") && has(megabytes_hint(c), L"64 to " + atMax)),
+                  "a minus sign: say the range");
     f.threadsText = L"4";
     f.megabytesText = L"1024";
     c = validate_form(f, sys);
-    CHECK(has(threads_hint(c), L"1 to 8") && has(megabytes_hint(c), L"64 to " + atMax), "valid: the range is shown");
+    CHECK_MESSAGE((has(threads_hint(c), L"1 to 8") && has(megabytes_hint(c), L"64 to " + atMax)),
+                  "valid: the range is shown");
     f.threadsText = L"";
     f.megabytesText = L"";
     f.megabytesAuto = true;
     c = validate_form(f, sys);
-    CHECK(has(threads_hint(c), L"Automatic") && has(threads_hint(c), L"8"), "empty threads: automatic, how many");
-    CHECK(has(megabytes_hint(c), L"Automatic") && has(megabytes_hint(c), L"90 %"), "automatic size names its source");
+    CHECK_MESSAGE((has(threads_hint(c), L"Automatic") && has(threads_hint(c), L"8")),
+                  "empty threads: automatic, how many");
+    CHECK_MESSAGE((has(megabytes_hint(c), L"Automatic") && has(megabytes_hint(c), L"90 %")),
+                  "automatic size names its source");
     for (const FieldState st : {FieldState::NotANumber, FieldState::TooSmall, FieldState::TooLarge}) {
         FieldCheck fc;
         fc.state = st;
         fc.min = 1;
         fc.max = 9;
-        CHECK(!range_hint(fc, kHintEnd).empty() && !fc.ok(), "state %d has a message and is not ok",
-              static_cast<int>(st));
+        CHECK_MESSAGE((!range_hint(fc, kHintEnd).empty() && !fc.ok()),
+                      "state " << static_cast<int>(st) << " has a message and is not ok");
     }
 
     // settings from a checked form: typed values go through unchanged, the GUI's fixed options stay as they were
@@ -204,20 +223,22 @@ DOCTEST_TEST_CASE("gui_model.gui_input") {
     f.suiteIndex = 1;
     f.stressFpu = true;
     Settings s = settings_from_form(f, sys);
-    CHECK(s.threads == 3 && s.megabytes == 2048, "typed values: %d threads, %llu MB", s.threads,
-          static_cast<unsigned long long>(s.megabytes));
-    CHECK(!s.stopOnError && s.stressFpu && s.largePages, "other settings");
-    CHECK(!s.allowUnlocked, "unlocked memory is off unless the box is ticked (it used to be forced on)");
-    CHECK(s.loops == 0 && s.minutes == 0 && s.coverageStop == 0 && s.maxLog == Settings().maxLog,
-          "empty limits: run until stopped, the engine's default for the errors written");
-    CHECK(static_cast<int>(s.cacheMode) == 1 && static_cast<int>(s.rngMode) == 2 && static_cast<int>(s.suite) == 1,
-          "list choices");
+    CHECK_MESSAGE((s.threads == 3 && s.megabytes == 2048),
+                  "typed values: " << s.threads << " threads, " << static_cast<unsigned long long>(s.megabytes)
+                                   << " MB");
+    CHECK_MESSAGE((!s.stopOnError && s.stressFpu && s.largePages), "other settings");
+    CHECK_MESSAGE(!s.allowUnlocked, "unlocked memory is off unless the box is ticked (it used to be forced on)");
+    CHECK_MESSAGE((s.loops == 0 && s.minutes == 0 && s.coverageStop == 0 && s.maxLog == Settings().maxLog),
+                  "empty limits: run until stopped, the engine's default for the errors written");
+    CHECK_MESSAGE(
+        (static_cast<int>(s.cacheMode) == 1 && static_cast<int>(s.rngMode) == 2 && static_cast<int>(s.suite) == 1),
+        "list choices");
     f.megabytesText = L"";
     f.megabytesAuto = true;
     s = settings_from_form(f, sys);
-    CHECK(s.threads == 3 && s.megabytes == auto_megabytes(3, sys.availPhys, sys.availCommit),
-          "automatic size for 3 threads");
-    CHECK(s.megabytes % 6 == 0, "automatic size is whole pieces for 3 threads");
+    CHECK_MESSAGE((s.threads == 3 && s.megabytes == auto_megabytes(3, sys.availPhys, sys.availCommit)),
+                  "automatic size for 3 threads");
+    CHECK_MESSAGE(s.megabytes % 6 == 0, "automatic size is whole pieces for 3 threads");
     // the Limits page and the unlocked-memory box
     f.allowUnlocked = true;
     f.loopsText = L"5";
@@ -225,11 +246,12 @@ DOCTEST_TEST_CASE("gui_model.gui_input") {
     f.coverageText = L"100";
     f.maxLogText = L"0";
     s = settings_from_form(f, sys);
-    CHECK(s.allowUnlocked && s.loops == 5 && s.minutes == 90.0 && s.coverageStop == 100 && s.maxLog == 0,
-          "limits: loops %llu, minutes %.1f, coverage %llu, max log %llu", static_cast<unsigned long long>(s.loops),
-          s.minutes, static_cast<unsigned long long>(s.coverageStop), static_cast<unsigned long long>(s.maxLog));
+    CHECK_MESSAGE((s.allowUnlocked && s.loops == 5 && s.minutes == 90.0 && s.coverageStop == 100 && s.maxLog == 0),
+                  "limits: loops " << static_cast<unsigned long long>(s.loops) << ", minutes " << s.minutes
+                                   << ", coverage " << static_cast<unsigned long long>(s.coverageStop) << ", max log "
+                                   << static_cast<unsigned long long>(s.maxLog));
     c = validate_form(f, sys);
-    CHECK(c.ok() && c.limits_ok() && limits_hint(c) == kHintLimitsOk, "valid limits: the usual line");
+    CHECK_MESSAGE((c.ok() && c.limits_ok() && limits_hint(c) == kHintLimitsOk), "valid limits: the usual line");
     struct L {
         const wchar_t* loops;
         const wchar_t* minutes;
@@ -258,22 +280,23 @@ DOCTEST_TEST_CASE("gui_model.gui_input") {
         g.coverageText = l.coverage;
         g.maxLogText = l.maxLog;
         const FormCheck gc = validate_form(g, sys);
-        CHECK(gc.limits_ok() == (l.named == nullptr), "limits \"%ls\" \"%ls\" \"%ls\" \"%ls\": ok %d", l.loops,
-              l.minutes, l.coverage, l.maxLog, gc.limits_ok());
-        CHECK(gc.ok() == gc.limits_ok(), "the Limits page alone decides here (the other fields are empty)");
+        CHECK_MESSAGE(gc.limits_ok() == (l.named == nullptr),
+                      "limits \"" << wtext(l.loops) << "\" \"" << wtext(l.minutes) << "\" \"" << wtext(l.coverage)
+                                  << "\" \"" << wtext(l.maxLog) << "\": ok " << gc.limits_ok());
+        CHECK_MESSAGE(gc.ok() == gc.limits_ok(), "the Limits page alone decides here (the other fields are empty)");
         const std::wstring h = limits_hint(gc);
         if (l.named)
-            CHECK(h.rfind(l.named, 0) == 0 && h.size() > wcslen(l.named), "hint \"%ls\" must start with \"%ls\"",
-                  h.c_str(), l.named);
+            CHECK_MESSAGE((h.rfind(l.named, 0) == 0 && h.size() > wcslen(l.named)),
+                          "hint \"" << wtext(h.c_str()) << "\" must start with \"" << wtext(l.named) << "\"");
         else
-            CHECK(h == kHintLimitsOk, "valid limits show the usual line");
+            CHECK_MESSAGE(h == kHintLimitsOk, "valid limits show the usual line");
     }
-    CHECK(refused_for_unlocked_memory("fix the limit, lower -mb, or pass --allow-unlocked to run anyway\n"),
-          "the engine's refusal for unlocked memory is recognised");
-    CHECK(!refused_for_unlocked_memory("allocation of 4096 MB failed\n") && !refused_for_unlocked_memory(""),
-          "other start failures are not taken for it");
+    CHECK_MESSAGE(refused_for_unlocked_memory("fix the limit, lower -mb, or pass --allow-unlocked to run anyway\n"),
+                  "the engine's refusal for unlocked memory is recognised");
+    CHECK_MESSAGE((!refused_for_unlocked_memory("allocation of 4096 MB failed\n") && !refused_for_unlocked_memory("")),
+                  "other start failures are not taken for it");
 
     f.threadsText = L"abc"; // never started like this; it must not give nonsense
     s = settings_from_form(f, sys);
-    CHECK(s.threads == cpus && s.megabytes >= 64, "an invalid field counts as automatic");
+    CHECK_MESSAGE((s.threads == cpus && s.megabytes >= 64), "an invalid field counts as automatic");
 }

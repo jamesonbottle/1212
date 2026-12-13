@@ -12,7 +12,7 @@
 #include "engine/platform.h"
 
 // Locking the region in slices (B1, platform.h).
-DOCTEST_TEST_CASE("platform.lock_slices") {
+TEST_CASE("platform.lock_slices") {
     using plat::lock_in_slices;
     using plat::LockProgress;
     struct Call {
@@ -35,10 +35,11 @@ DOCTEST_TEST_CASE("platform.lock_slices") {
             next += k.n;
         }
         const u64 want = bytes ? (bytes + slice - 1) / slice : 0;
-        CHECK(tiled && next == bytes && calls.size() == want && r.done == bytes && !r.failed && !r.stopped,
-              "bytes=%llu slice=%llu: %zu calls (want %llu), covered %llu, done %llu, tiled=%d",
-              (unsigned long long)bytes, (unsigned long long)c[1], calls.size(), (unsigned long long)want,
-              (unsigned long long)next, (unsigned long long)r.done, (int)tiled);
+        CHECK_MESSAGE((tiled && next == bytes && calls.size() == want && r.done == bytes && !r.failed && !r.stopped),
+                      "bytes=" << (unsigned long long)bytes << " slice=" << (unsigned long long)c[1] << ": "
+                               << calls.size() << " calls (want " << (unsigned long long)want << "), covered "
+                               << (unsigned long long)next << ", done " << (unsigned long long)r.done
+                               << ", tiled=" << (int)tiled);
     }
     std::vector<u8> mem(1000);
     {
@@ -49,8 +50,9 @@ DOCTEST_TEST_CASE("platform.lock_slices") {
                 stop = true;
             return true;
         });
-        CHECK(calls == 2 && r.done == 600 && r.stopped && !r.failed, "stop in slice 2: %d calls, done %llu, stopped=%d",
-              calls, (unsigned long long)r.done, (int)r.stopped);
+        CHECK_MESSAGE((calls == 2 && r.done == 600 && r.stopped && !r.failed),
+                      "stop in slice 2: " << calls << " calls, done " << (unsigned long long)r.done
+                                          << ", stopped=" << (int)r.stopped);
     }
     { // Stop already raised: nothing is locked
         std::atomic<bool> stop{true};
@@ -59,7 +61,8 @@ DOCTEST_TEST_CASE("platform.lock_slices") {
             calls++;
             return true;
         });
-        CHECK(calls == 0 && r.done == 0 && r.stopped && !r.failed, "stop before the first slice: %d calls", calls);
+        CHECK_MESSAGE((calls == 0 && r.done == 0 && r.stopped && !r.failed),
+                      "stop before the first slice: " << calls << " calls");
     }
     {
         std::atomic<bool> stop{false};
@@ -68,14 +71,14 @@ DOCTEST_TEST_CASE("platform.lock_slices") {
                 stop = true;
             return true;
         });
-        CHECK(r.done == 1000 && !r.stopped && !r.failed, "stop in the last slice: done %llu, stopped=%d",
-              (unsigned long long)r.done, (int)r.stopped);
+        CHECK_MESSAGE((r.done == 1000 && !r.stopped && !r.failed),
+                      "stop in the last slice: done " << (unsigned long long)r.done << ", stopped=" << (int)r.stopped);
     }
     {
         int calls = 0;
         const LockProgress r = lock_in_slices(mem.data(), 1000, nullptr, 300, [&](u8*, u64) { return ++calls != 3; });
-        CHECK(calls == 3 && r.done == 600 && r.failed && !r.stopped, "failure in slice 3: %d calls, done %llu", calls,
-              (unsigned long long)r.done);
+        CHECK_MESSAGE((calls == 3 && r.done == 600 && r.failed && !r.stopped),
+                      "failure in slice 3: " << calls << " calls, done " << (unsigned long long)r.done);
     }
     const u64 bytes = 16ull << 20;
     {
@@ -83,8 +86,9 @@ DOCTEST_TEST_CASE("platform.lock_slices") {
         bool got = true, locked = true;
         std::string note;
         void* p = plat::alloc(bytes, false, got, locked, note, &stop);
-        CHECK(p != nullptr && !got && !locked && note.find("stopped") != std::string::npos,
-              "alloc with stop raised: p=%p got=%d locked=%d note='%s'", p, (int)got, (int)locked, note.c_str());
+        CHECK_MESSAGE((p != nullptr && !got && !locked && note.find("stopped") != std::string::npos),
+                      "alloc with stop raised: p=" << static_cast<const void*>(p) << " got=" << (int)got
+                                                   << " locked=" << (int)locked << " note='" << note.c_str() << "'");
         if (p) {
             memset(p, 0xA5, bytes);
             plat::release(p, bytes);
@@ -95,8 +99,9 @@ DOCTEST_TEST_CASE("platform.lock_slices") {
         bool got = true, locked = false;
         std::string note;
         void* p = plat::alloc(bytes, false, got, locked, note, &stop);
-        CHECK(p != nullptr && !got && (locked || !note.empty()) && note.find("stopped") == std::string::npos,
-              "alloc without stop: p=%p got=%d locked=%d note='%s'", p, (int)got, (int)locked, note.c_str());
+        CHECK_MESSAGE((p != nullptr && !got && (locked || !note.empty()) && note.find("stopped") == std::string::npos),
+                      "alloc without stop: p=" << static_cast<const void*>(p) << " got=" << (int)got
+                                               << " locked=" << (int)locked << " note='" << note.c_str() << "'");
         if (p) {
             memset(p, 0x5A, bytes);
             plat::release(p, bytes);
@@ -104,19 +109,19 @@ DOCTEST_TEST_CASE("platform.lock_slices") {
     }
 }
 
-DOCTEST_TEST_CASE("platform.keep_awake") {
+TEST_CASE("platform.keep_awake") {
 #ifdef _WIN32
-    CHECK(plat::keep_awake(true) == plat::KeepAwake::On, "keep_awake(true) must be accepted by the OS");
+    CHECK_MESSAGE(plat::keep_awake(true) == plat::KeepAwake::On, "keep_awake(true) must be accepted by the OS");
     // SetThreadExecutionState returns the state that was in force before the call
     EXECUTION_STATE st = SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
-    CHECK((st & ES_SYSTEM_REQUIRED) != 0, "ES_SYSTEM_REQUIRED must be set after keep_awake(true) (state 0x%lx)",
-          (unsigned long)st);
+    CHECK_MESSAGE((st & ES_SYSTEM_REQUIRED) != 0,
+                  "ES_SYSTEM_REQUIRED must be set after keep_awake(true) (state 0x" << hex((unsigned long)st) << ")");
     plat::keep_awake(false);
     st = SetThreadExecutionState(ES_CONTINUOUS); // probe: looks at the cleared state and leaves it cleared
-    CHECK((st & ES_SYSTEM_REQUIRED) == 0, "ES_SYSTEM_REQUIRED must be gone after keep_awake(false) (state 0x%lx)",
-          (unsigned long)st);
+    CHECK_MESSAGE((st & ES_SYSTEM_REQUIRED) == 0,
+                  "ES_SYSTEM_REQUIRED must be gone after keep_awake(false) (state 0x" << hex((unsigned long)st) << ")");
 #else
-    CHECK(plat::keep_awake(true) == plat::KeepAwake::NotSupported, "POSIX has nothing to keep awake");
+    CHECK_MESSAGE(plat::keep_awake(true) == plat::KeepAwake::NotSupported, "POSIX has nothing to keep awake");
     plat::keep_awake(false);
 #endif
 }

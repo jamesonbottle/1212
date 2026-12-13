@@ -5,17 +5,17 @@
 #include "engine/gen.h"
 
 // The 'sat' pattern table: every selectable (pattern, width) pair yields a non-empty
-DOCTEST_TEST_CASE("gen.generators") {
+TEST_CASE("gen.generators") {
     for (auto& sp : sat_table()) {
-        CHECK(sp.len >= 1 && sp.len <= 64 && !(sp.len & (sp.len - 1)), "pattern %s len=%d (must be a power of two)",
-              sp.name, sp.len);
+        CHECK_MESSAGE((sp.len >= 1 && sp.len <= 64 && !(sp.len & (sp.len - 1))),
+                      "pattern " << sp.name << " len=" << sp.len << " (must be a power of two)");
         // the mask in sat_word must give exactly what the plain modulo of the pattern's definition gives
         u64 bad = 0;
         for (int rep = 0; rep < 4; rep++)
             for (u64 idx = 0; idx < 4096; idx++)
                 bad += sat_word(sp, idx, rep) != sp.w[(idx >> rep) % (u64)sp.len];
-        CHECK(!bad, "pattern %s: sat_word differs from the modulo form in %llu cases", sp.name,
-              (unsigned long long)bad);
+        CHECK_MESSAGE(!bad, "pattern " << sp.name << ": sat_word differs from the modulo form in "
+                                       << (unsigned long long)bad << " cases");
     }
     Gen g;
     g.kind = 1;
@@ -27,18 +27,18 @@ DOCTEST_TEST_CASE("gen.generators") {
     bool same = !memcmp(&a, &b, kLineBytes), comp = true;
     for (int j = 0; j < 8; j++)
         comp &= (c.w[j] == ~a.w[j]);
-    CHECK(same, "hash data must be a pure function of the line index");
-    CHECK(comp, "inverted data must be the exact complement");
+    CHECK_MESSAGE(same, "hash data must be a pure function of the line index");
+    CHECK_MESSAGE(comp, "inverted data must be the exact complement");
     Gen h;
     h.kind = 1;
     h.seed = 99;
     Line d{};
     h.make(8, nullptr, false, d);
-    CHECK(memcmp(&a, &d, 64) != 0, "neighbouring lines must get different hash data");
+    CHECK_MESSAGE(memcmp(&a, &d, 64) != 0, "neighbouring lines must get different hash data");
 }
 
 // Every selectable hash mixer must avalanche
-DOCTEST_TEST_CASE("gen.mixers") {
+TEST_CASE("gen.mixers") {
     const char* names[] = {"splitmix64", "murmur3 fmix64", "xorshift64*"};
     const Rng rngs[] = {Rng::SplitMix, Rng::Murmur, Rng::XorShift};
     const int N = 8192;
@@ -64,8 +64,8 @@ DOCTEST_TEST_CASE("gen.mixers") {
                 bad += dev > 0.06;
                 dead += cnt[i][j] == 0;
             }
-        CHECK(!bad && !dead,
-              "%s: %d of 4096 input->output bit pairs biased by more than 0.06 (worst %.3f), %d never flip",
-              names[mode], bad, worst, dead);
+        CHECK_MESSAGE((!bad && !dead), "" << names[mode] << ": " << bad
+                                          << " of 4096 input->output bit pairs biased by more than 0.06 (worst "
+                                          << worst << "), " << dead << " never flip");
     }
 }

@@ -8,7 +8,7 @@
 #include "engine/suite.h"
 
 // Exceptions: nothing that goes wrong in a worker or in run_suite's own code may end
-DOCTEST_TEST_CASE("run_parallel.exceptions") {
+TEST_CASE("run_parallel.exceptions") {
     Logger lg;
     lg.sink = [](const std::string&) {
     };
@@ -28,9 +28,10 @@ DOCTEST_TEST_CASE("run_parallel.exceptions") {
             caught = true;
             what = e.what();
         }
-        CHECK(caught && what == "boom 1", "parallel() must rethrow the worker's exception, got '%s'", what.c_str());
-        CHECK(finished == 2, "the other workers must finish, %d did", finished.load());
-        CHECK(R.stop.load(), "a failed worker must stop the run");
+        CHECK_MESSAGE((caught && what == "boom 1"),
+                      "parallel() must rethrow the worker's exception, got '" << what.c_str() << "'");
+        CHECK_MESSAGE(finished == 2, "the other workers must finish, " << finished.load() << " did");
+        CHECK_MESSAGE(R.stop.load(), "a failed worker must stop the run");
     }
     {
         Run R(lg);
@@ -49,8 +50,8 @@ DOCTEST_TEST_CASE("run_parallel.exceptions") {
         } catch (const std::exception&) {
             caught = true;
         }
-        CHECK(caught && passed == 1, "a thrower must release a worker waiting at the barrier (caught %d, passed %d)",
-              (int)caught, passed.load());
+        CHECK_MESSAGE((caught && passed == 1), "a thrower must release a worker waiting at the barrier (caught "
+                                                   << (int)caught << ", passed " << passed.load() << ")");
     }
     {
         Settings st;
@@ -73,20 +74,21 @@ DOCTEST_TEST_CASE("run_parallel.exceptions") {
         };
         Run R(sink);
         int rc = run_suite(st, R);
-        CHECK(thrown, "the test hook never fired");
-        CHECK(rc == 3, "an exception inside run_suite must give exit code 3, got %d", rc);
-        CHECK(text.find("internal error: boom 3") != std::string::npos, "the exception must be logged");
-        CHECK(R.layout.region == nullptr, "the region must be released on the exception path");
+        CHECK_MESSAGE(thrown, "the test hook never fired");
+        CHECK_MESSAGE(rc == 3, "an exception inside run_suite must give exit code 3, got " << rc);
+        CHECK_MESSAGE(text.find("internal error: boom 3") != std::string::npos, "the exception must be logged");
+        CHECK_MESSAGE(R.layout.region == nullptr, "the region must be released on the exception path");
     }
 }
 
 // Barrier protocol (G1, see run.h): the helper that compares the workers' sync() counts
-DOCTEST_TEST_CASE("run_parallel.sync_protocol") {
-    CHECK(sync_count_mismatch({}) == -1 && sync_count_mismatch({7}) == -1 && sync_count_mismatch({3, 3, 3}) == -1,
-          "equal counts (or no workers) are no mismatch");
-    CHECK(sync_count_mismatch({3, 3, 4}) == 2 && sync_count_mismatch({3, 2, 3}) == 1 &&
-              sync_count_mismatch({0, 1}) == 1,
-          "the first worker that differs from worker 0 is reported");
+TEST_CASE("run_parallel.sync_protocol") {
+    CHECK_MESSAGE(
+        (sync_count_mismatch({}) == -1 && sync_count_mismatch({7}) == -1 && sync_count_mismatch({3, 3, 3}) == -1),
+        "equal counts (or no workers) are no mismatch");
+    CHECK_MESSAGE((sync_count_mismatch({3, 3, 4}) == 2 && sync_count_mismatch({3, 2, 3}) == 1 &&
+                   sync_count_mismatch({0, 1}) == 1),
+                  "the first worker that differs from worker 0 is reported");
     Logger lg;
     lg.sink = [](const std::string&) {
     };
@@ -99,8 +101,8 @@ DOCTEST_TEST_CASE("run_parallel.sync_protocol") {
                 R.sync();
             done++;
         });
-        CHECK(done == 3 && !R.stop.load(), "an unstopped run with equal sync counts must just finish (%d done)",
-              done.load());
+        CHECK_MESSAGE((done == 3 && !R.stop.load()),
+                      "an unstopped run with equal sync counts must just finish (" << done.load() << " done)");
     }
     {
         Run R(lg);
@@ -115,7 +117,8 @@ DOCTEST_TEST_CASE("run_parallel.sync_protocol") {
             R.sync();
             passed++;
         });
-        CHECK(passed == 2 && R.stop.load(),
-              "workers of a stopped run may make different numbers of sync() calls (%d passed)", passed.load());
+        CHECK_MESSAGE((passed == 2 && R.stop.load()),
+                      "workers of a stopped run may make different numbers of sync() calls (" << passed.load()
+                                                                                              << " passed)");
     }
 }

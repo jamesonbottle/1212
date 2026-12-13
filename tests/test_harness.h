@@ -1,9 +1,6 @@
 #pragma once
-// Shared by every tests/*_tests.cpp: the doctest include, CHECK and the engine log the tests write to.
-// Tests are DOCTEST_TEST_CASE("<module>.<name>") and register themselves; the short doctest macros are off so that
-// CHECK can keep its printf-style message.
-#define DOCTEST_CONFIG_NO_SHORT_MACRO_NAMES
-#include <cstdarg>
+// Shared by every tests/*_tests.cpp: doctest (TEST_CASE, CHECK, CHECK_MESSAGE), the engine log the tests write to and
+// two helpers for failure messages.
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -26,19 +23,15 @@ constexpr bool kBuiltWithTsan = false;
 
 extern Logger test_log; // engine log of the tests (tests/main.cpp)
 
-// The message of a failed CHECK, printf-style.
-#if defined(__clang__) || defined(__GNUC__)
-__attribute__((format(printf, 1, 2)))
-#endif
-inline std::string
-check_msg(const char* fmt, ...) {
-    char buf[1024];
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
+// For CHECK_MESSAGE: a number in hex, a wide string as text (a wchar_t* would print as a pointer).
+inline std::string hex(unsigned long long v) {
+    char buf[24];
+    snprintf(buf, sizeof buf, "0x%llX", v);
     return buf;
 }
-// A failed CHECK is recorded and the test case goes on; the message is only built on failure. The extra
-// parentheses make doctest take the condition as one bool (it cannot decompose && or ||).
-#define CHECK(cond, ...) DOCTEST_CHECK_MESSAGE((cond), check_msg(__VA_ARGS__))
+inline std::string wtext(const wchar_t* w) {
+    std::string s;
+    for (; w && *w; w++)
+        s += *w < 128 ? static_cast<char>(*w) : '?';
+    return s;
+}

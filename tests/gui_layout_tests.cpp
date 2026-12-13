@@ -4,7 +4,7 @@
 #include "gui/gui_layout.h"
 
 // The GUI's control table and rectangles (gui_layout.h): pure geometry, so it is checked here on every platform.
-DOCTEST_TEST_CASE("gui_layout.gui_layout") {
+TEST_CASE("gui_layout.gui_layout") {
     using namespace ddr5::gui::layout;
     auto rect_at = [](const Result& res, int i) -> const Rect& {
         return res.rect[static_cast<std::size_t>(i)];
@@ -13,27 +13,27 @@ DOCTEST_TEST_CASE("gui_layout.gui_layout") {
     const int n = static_cast<int>(kControlCount);
 
     // Table rules: creation order is z-order and Tab order, so the tab strip is first and the rest is in reading order.
-    CHECK(n > 0 && t[0].kind == Kind::Tab, "the tab strip must be created first");
+    CHECK_MESSAGE((n > 0 && t[0].kind == Kind::Tab), "the tab strip must be created first");
     int prevKey = -1;
     for (int i = 0; i < n; ++i) {
         const Control& c = t[i];
         if (i > 0) {
-            CHECK(c.page >= 0 && c.page < kPageCount, "control %d: page %d", i, c.page);
+            CHECK_MESSAGE((c.page >= 0 && c.page < kPageCount), "control " << i << ": page " << c.page);
             const int key = c.page * 100000 + c.row * 100 + (c.kind == Kind::Group ? 0 : 1 + c.col);
-            CHECK(key >= prevKey, "control %d is out of reading order (page %d row %d col %d)", i, c.page, c.row,
-                  c.col);
+            CHECK_MESSAGE(key >= prevKey, "control " << i << " is out of reading order (page " << c.page << " row "
+                                                     << c.row << " col " << c.col << ")");
             prevKey = key;
         }
-        CHECK(c.id == 0 || c.id >= 100, "control %d: id %d collides with the ids Windows gives dialog buttons", i,
-              c.id);
+        CHECK_MESSAGE((c.id == 0 || c.id >= 100),
+                      "control " << i << ": id " << c.id << " collides with the ids Windows gives dialog buttons");
         for (int j = i + 1; j < n; ++j)
-            CHECK(c.id == 0 || c.id != t[j].id, "controls %d and %d share id %d", i, j, c.id);
+            CHECK_MESSAGE((c.id == 0 || c.id != t[j].id), "controls " << i << " and " << j << " share id " << c.id);
         if (c.kind == Kind::Spin) {
             int b = -1;
             for (int j = 0; j < i; ++j)
                 if (t[j].id == c.buddy && t[j].kind == Kind::Edit && t[j].page == c.page && t[j].row == c.row)
                     b = j;
-            CHECK(b >= 0, "spin %d: its edit must be created before it, on the same row", c.id);
+            CHECK_MESSAGE(b >= 0, "spin " << c.id << ": its edit must be created before it, on the same row");
         }
     }
     for (int page = 0; page < kPageCount; ++page) {
@@ -46,22 +46,22 @@ DOCTEST_TEST_CASE("gui_layout.gui_layout") {
             for (int i = 1; i < n; ++i)
                 if (t[i].page == page && t[i].row == row && t[i].kind != Kind::Group)
                     any = true;
-            CHECK(any, "page %d: row %d has no control", page, row);
+            CHECK_MESSAGE(any, "page " << page << ": row " << row << " has no control");
         }
         for (int i = 1; i < n; ++i) {
             if (t[i].page != page || t[i].kind != Kind::Group)
                 continue;
-            CHECK(t[i].row > groupEnd, "page %d: group boxes overlap at row %d", page, t[i].row);
-            CHECK(t[i].rowSpan >= 1 && t[i].row + t[i].rowSpan - 1 <= lastRow, "page %d: group at row %d runs out",
-                  page, t[i].row);
+            CHECK_MESSAGE(t[i].row > groupEnd, "page " << page << ": group boxes overlap at row " << t[i].row);
+            CHECK_MESSAGE((t[i].rowSpan >= 1 && t[i].row + t[i].rowSpan - 1 <= lastRow),
+                          "page " << page << ": group at row " << t[i].row << " runs out");
             groupEnd = t[i].row + t[i].rowSpan - 1;
         }
     }
 
     // Dialog units: 4 horizontal units are one average character, 8 vertical units one text height.
     Metrics unit;
-    CHECK(dlu_x(4, unit) == unit.baseX && dlu_y(8, unit) == unit.baseY, "dialog unit conversion");
-    CHECK(mul_div(10, 6, 4) == 15 && mul_div(3, 6, 4) == 5 && mul_div(0, 6, 4) == 0, "mul_div rounding");
+    CHECK_MESSAGE((dlu_x(4, unit) == unit.baseX && dlu_y(8, unit) == unit.baseY), "dialog unit conversion");
+    CHECK_MESSAGE((mul_div(10, 6, 4) == 15 && mul_div(3, 6, 4) == 5 && mul_div(0, 6, 4) == 0), "mul_div rounding");
 
     // Geometry for a range of fonts (small to large text size / DPI).
     const int baseXs[] = {5, 6, 7, 9, 12};
@@ -74,7 +74,7 @@ DOCTEST_TEST_CASE("gui_layout.gui_layout") {
             m.tabStrip = by + 9;
             const int w = dlu_x(kClientWidth, m);
             const Result r = compute(t, kControlCount, w, m);
-            CHECK(static_cast<int>(r.rect.size()) == n, "one rectangle per control");
+            CHECK_MESSAGE(static_cast<int>(r.rect.size()) == n, "one rectangle per control");
             if (static_cast<int>(r.rect.size()) != n)
                 continue;
             // the height a control takes in its row (a combo box is measured closed, its open list is not in the way)
@@ -88,19 +88,22 @@ DOCTEST_TEST_CASE("gui_layout.gui_layout") {
             for (int i = 0; i < n; ++i) {
                 const Rect& a = rect_at(r, i);
                 if (t[i].kind == Kind::Spin) {
-                    CHECK(a.w == 0 && a.h == 0, "spin %d is placed by its buddy", t[i].id);
+                    CHECK_MESSAGE((a.w == 0 && a.h == 0), "spin " << t[i].id << " is placed by its buddy");
                     continue;
                 }
-                CHECK(a.w > 0 && closed_h(i) > 0, "bx=%d by=%d control %d has no size", bx, by, i);
-                CHECK(a.x >= 0 && a.x + a.w <= w, "bx=%d by=%d control %d leaves the window sideways", bx, by, i);
-                CHECK(a.y >= 0 && a.y + closed_h(i) <= r.contentHeight, "bx=%d by=%d control %d leaves the window", bx,
-                      by, i);
+                CHECK_MESSAGE((a.w > 0 && closed_h(i) > 0),
+                              "bx=" << bx << " by=" << by << " control " << i << " has no size");
+                CHECK_MESSAGE((a.x >= 0 && a.x + a.w <= w),
+                              "bx=" << bx << " by=" << by << " control " << i << " leaves the window sideways");
+                CHECK_MESSAGE((a.y >= 0 && a.y + closed_h(i) <= r.contentHeight),
+                              "bx=" << bx << " by=" << by << " control " << i << " leaves the window");
                 for (int g = 1; g < n; ++g) {
                     if (t[i].kind == Kind::Group || !in_group(i, g))
                         continue;
                     const Rect& b = rect_at(r, g);
-                    CHECK(a.x >= b.x && a.x + a.w <= b.x + b.w && a.y >= b.y && a.y + closed_h(i) <= b.y + b.h,
-                          "bx=%d by=%d control %d is not inside its group box", bx, by, i);
+                    CHECK_MESSAGE(
+                        (a.x >= b.x && a.x + a.w <= b.x + b.w && a.y >= b.y && a.y + closed_h(i) <= b.y + b.h),
+                        "bx=" << bx << " by=" << by << " control " << i << " is not inside its group box");
                 }
                 for (int j = i + 1; j < n; ++j) {
                     if (t[i].kind == Kind::Group || t[j].kind == Kind::Group || t[j].kind == Kind::Spin)
@@ -110,13 +113,14 @@ DOCTEST_TEST_CASE("gui_layout.gui_layout") {
                     const Rect& b = rect_at(r, j);
                     const bool overlap =
                         a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + closed_h(j) && b.y < a.y + closed_h(i);
-                    CHECK(!overlap, "bx=%d by=%d controls %d and %d overlap", bx, by, i, j);
+                    CHECK_MESSAGE(!overlap,
+                                  "bx=" << bx << " by=" << by << " controls " << i << " and " << j << " overlap");
                 }
                 if (t[i].kind == Kind::Edit) { // the label before a field sits level with it
                     const Rect& l = rect_at(r, i - 1);
-                    CHECK(t[i - 1].kind == Kind::Label, "an edit must follow its label in the table");
-                    CHECK(std::abs((l.y + l.h / 2) - (a.y + a.h / 2)) <= 1,
-                          "bx=%d by=%d label of control %d is not level", bx, by, i);
+                    CHECK_MESSAGE(t[i - 1].kind == Kind::Label, "an edit must follow its label in the table");
+                    CHECK_MESSAGE(std::abs((l.y + l.h / 2) - (a.y + a.h / 2)) <= 1,
+                                  "bx=" << bx << " by=" << by << " label of control " << i << " is not level");
                 }
             }
         }
@@ -132,16 +136,18 @@ DOCTEST_TEST_CASE("gui_layout.gui_layout") {
     m2.tabStrip = 48;
     const Result a1 = compute(t, kControlCount, dlu_x(kClientWidth, m1), m1);
     const Result a2 = compute(t, kControlCount, dlu_x(kClientWidth, m2), m2);
-    CHECK(a1.contentHeight > 0 && std::abs(a2.contentHeight - 2 * a1.contentHeight) <= 60,
-          "content height %d at 1x, %d at 2x", a1.contentHeight, a2.contentHeight);
+    CHECK_MESSAGE((a1.contentHeight > 0 && std::abs(a2.contentHeight - 2 * a1.contentHeight) <= 60),
+                  "content height " << a1.contentHeight << " at 1x, " << a2.contentHeight << " at 2x");
     const Result wide = compute(t, kControlCount, dlu_x(kClientWidth, m1) + 100, m1);
-    CHECK(wide.contentHeight == a1.contentHeight, "a wider window must not change the height");
+    CHECK_MESSAGE(wide.contentHeight == a1.contentHeight, "a wider window must not change the height");
     for (int i = 1; i < n; ++i) {
         if (t[i].kind == Kind::Spin)
             continue;
         const int dw = rect_at(wide, i).w - rect_at(a1, i).w;
         const bool grows = t[i].kind == Kind::Group || t[i].colSpan >= 2 || t[i].col == 1;
-        CHECK(dw == (grows ? 100 : 0), "control %d: width changed by %d for 100 more pixels", i, dw);
-        CHECK(rect_at(wide, i).y == rect_at(a1, i).y, "control %d moved vertically when the window got wider", i);
+        CHECK_MESSAGE(dw == (grows ? 100 : 0),
+                      "control " << i << ": width changed by " << dw << " for 100 more pixels");
+        CHECK_MESSAGE(rect_at(wide, i).y == rect_at(a1, i).y,
+                      "control " << i << " moved vertically when the window got wider");
     }
 }

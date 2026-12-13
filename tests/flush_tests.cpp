@@ -4,15 +4,17 @@
 #include "engine/lineio.h"
 #include "engine/flush.h"
 
-DOCTEST_TEST_CASE("flush.flush_mode") {
+TEST_CASE("flush.flush_mode") {
     const bool has = cpu_has_clflushopt();
     set_flush_mode(FlushMode::ClFlush);
-    CHECK(!flush_uses_opt() && !strcmp(flush_mode_name(), "CLFLUSH"), "ClFlush must force plain CLFLUSH");
+    CHECK_MESSAGE((!flush_uses_opt() && !strcmp(flush_mode_name(), "CLFLUSH")), "ClFlush must force plain CLFLUSH");
     set_flush_mode(FlushMode::Auto);
-    CHECK(flush_uses_opt() == has, "Auto must use CLFLUSHOPT iff the CPU has it (cpu=%d)", (int)has);
+    CHECK_MESSAGE(flush_uses_opt() == has, "Auto must use CLFLUSHOPT iff the CPU has it (cpu=" << (int)has << ")");
     set_flush_mode(FlushMode::ClFlushOpt);
-    CHECK(flush_uses_opt() == has, "ClFlushOpt must fall back to CLFLUSH on a CPU without it (cpu=%d)", (int)has);
-    CHECK(!strcmp(flush_mode_name(), has ? "CLFLUSHOPT" : "CLFLUSH"), "mode name does not match the instruction used");
+    CHECK_MESSAGE(flush_uses_opt() == has,
+                  "ClFlushOpt must fall back to CLFLUSH on a CPU without it (cpu=" << (int)has << ")");
+    CHECK_MESSAGE(!strcmp(flush_mode_name(), has ? "CLFLUSHOPT" : "CLFLUSH"),
+                  "mode name does not match the instruction used");
     for (FlushMode m : {FlushMode::ClFlush, FlushMode::Auto}) {
         set_flush_mode(m);
         using io = IO<32, 0, 1>;
@@ -23,10 +25,11 @@ DOCTEST_TEST_CASE("flush.flush_mode") {
                 e.w[k] = splitmix(i * 8 + k);
             io::store(&mem[i], e);
             Line act;
-            CHECK(io::verify(&mem[i], e, act), "mode %d: flushed store/verify of line %d failed", (int)m, (int)i);
+            CHECK_MESSAGE(io::verify(&mem[i], e, act),
+                          "mode " << (int)m << ": flushed store/verify of line " << (int)i << " failed");
             e.w[3] ^= 1;
-            CHECK(!io::verify(&mem[i], e, act) && act.w[3] == (e.w[3] ^ 1),
-                  "mode %d: a wrong expectation must be reported with the data actually read", (int)m);
+            CHECK_MESSAGE((!io::verify(&mem[i], e, act) && act.w[3] == (e.w[3] ^ 1)),
+                          "mode " << (int)m << ": a wrong expectation must be reported with the data actually read");
         }
     }
     set_flush_mode(FlushMode::Auto);

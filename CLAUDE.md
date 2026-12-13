@@ -19,32 +19,35 @@ Clang on Linux, MSVC on Windows.
 
 ## Layout (`src/`; includes are rooted there: `#include "engine/run.h"`)
 - `engine/`: everything except algorithms and front-ends.
-  - run loop and API: `run.h`, `run.cpp`, `run_data.h`; templates `run_loops.h` (for_jobs, walk*) and `run_parallel.h` (Run::parallel) are included by their users, not by run.h.
-  - suite: `suite.*` (selection, driver), `suite_summary.*` (end-of-run report), `fpu.*` (--fpu stress); `params.*`, `seed.*`, `sizing.h`.
+  - run loop and API: `run.h`, `run.cpp`, `run_data.h`.
+    Templates `run_loops.h` (for_jobs, walk*) and `run_parallel.h` (Run::parallel): users include them, run.h does not.
+  - suite: `suite.*` (selection, driver), `suite_summary.*` (end-of-run report), `fpu.*` (--fpu stress).
+  - `params.*`, `seed.*`, `sizing.h`.
   - data generators `gen.*`, address orders `order.*`, `coverage.h`, line access and flush `lineio.h`, `flush.*`.
   - OS layer: `platform.h`, `platform_posix.cpp`, `platform_win.cpp`; CPU checks `cpu_check.*`, `cpu_set.h`.
   - `suite_data.cpp`: built-in test table, data only.
   - `inject.*`, `audit.h`: fault-injection hooks, only in the `*_inject` targets.
     A program links `ddr5engine` or `ddr5engine_inject`, never both.
-- `algos/`: `algo.h` (registry, shared helpers, `IoOpts`), `algo.cpp` (registry: one row per algorithm with its entry point and keys).
+- `algos/`: `algo.h` (registry, shared helpers, `IoOpts`).
+  - `algo.cpp`: the registry, one row per algorithm with its entry point and keys.
   - One `algo_<name>.{h,cpp}` per algorithm: fill march hammer copy chase rwstorm evolve probe pagemix coherency.
   - Each header holds the entry point, `<Name>Opts` and private helpers.
 - `gui/`: Windows GUI.
   - Win32 only in `gui_main/gui_window/gui_text/gui_dpi.cpp` and `app.rc`.
-  - `gui_run.cpp`, `gui_model.h`, `gui_layout.h`, `start_guard.h`, `stop_gate.h` are plain C++, built and tested on Linux.
+  - `gui_run.cpp`, `gui_model.h`, `gui_layout.h`, `start_guard.h`, `stop_gate.h`: plain C++, built and tested on Linux.
 - `cli/main_cli.cpp`: console front-end.
-- `tests/`: doctest; one `<module>_tests.cpp` per source module, `main.cpp`, `test_harness.h` (`CHECK`), `direct_run.h`.
+- `tests/`: doctest. One `<module>_tests.cpp` per source module, `main.cpp`, `test_harness.h`, `direct_run.h`.
 - `third_party/doctest/`: vendored, unmodified.
 
 ## Conventions
-- New unit test: add a `DOCTEST_TEST_CASE("<module>.<name>")` to the module's `tests/<module>_tests.cpp`; it registers itself.
-  `CHECK(cond, "printf-style message", ...)` records a failure and goes on. New test file: list it in `UNIT_TEST_SOURCES`
-  (CMakeLists.txt) and nothing else.
-- Run one test: `build/check/out/unit_tests -tc='gen.*'` (`--list-test-cases` lists them). `ctest -LE slow` runs every
-  test case as its own ctest test.
+- New unit test: add a `TEST_CASE("<module>.<name>")` to `tests/<module>_tests.cpp`; it registers itself.
+  `CHECK(a == b)` prints both values; `CHECK_MESSAGE(cond, "text " << value)` adds context. Wrap a condition with
+  `&&`, `||` or `?:` in parentheses. New test file: list it in `UNIT_TEST_SOURCES` (CMakeLists.txt) and nothing else.
+- Run one test: `build/check/out/unit_tests -tc='gen.*'` (`--list-test-cases` lists them).
+  `ctest -LE slow` runs every test case as its own ctest test.
 - New source file: add it to `ENGINE_SOURCES` or the target in CMakeLists.txt.
-- New suite test: edit `suite_data.cpp`. Its keys must be read by the algorithm and listed in `algo_keys()`
-  (`test_suite_keys`, `test_shared_key_sets` catch drift).
+- New suite test: edit `suite_data.cpp`. Its keys must be read by the algorithm and listed in its registry row
+  (`algo.cpp`); `suite.suite_keys` and `algo.shared_key_sets` catch drift.
 - Keep the Clang build at 0 warnings (`-Wconversion -Wsign-conversion -Wshadow`; `check.sh` fails on any).
   CI builds MSVC with `/WX`.
 - Windows-only code cannot be compiled here; the CI Windows job is the check.

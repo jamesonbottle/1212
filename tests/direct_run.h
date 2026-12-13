@@ -38,7 +38,7 @@ inline DirectRun run_direct(void (*algo)(Run&, const Params&), std::map<std::str
     std::string note;
     u8* mem = (u8*)plat::alloc(total, false, got, locked, note);
     if (!mem) {
-        CHECK(false, "could not allocate the test region");
+        CHECK_MESSAGE(false, "could not allocate the test region");
         return o;
     }
     o.allocated = true;

@@ -5,7 +5,7 @@
 #include "engine/fpu.h"
 
 // FPU stress kernel (D6).
-DOCTEST_TEST_CASE("fpu.fpu_kernel") {
+TEST_CASE("fpu.fpu_kernel") {
     FpuKernel K;
     float start[8][8], prev[8][8];
     memcpy(start, K.v, sizeof start);
@@ -26,14 +26,15 @@ DOCTEST_TEST_CASE("fpu.fpu_kernel") {
         if (n % kFpuReseedLoops == 0 && memcmp(K.v, start, sizeof start) != 0)
             periodic = false;
     }
-    CHECK(finite, "an FPU register left the finite range");
-    CHECK(changing, "an FPU register stopped changing");
-    CHECK(maxv < 100.0f, "FPU values must stay small (max %g)", (double)maxv);
-    CHECK(periodic, "the kernel must be back at its start state after kFpuReseedLoops outer loops");
-    CHECK(std::isfinite(K.sink()) && K.sink() > 0.0f, "FpuKernel::sink() must be a finite positive number");
+    CHECK_MESSAGE(finite, "an FPU register left the finite range");
+    CHECK_MESSAGE(changing, "an FPU register stopped changing");
+    CHECK_MESSAGE(maxv < 100.0f, "FPU values must stay small (max " << (double)maxv << ")");
+    CHECK_MESSAGE(periodic, "the kernel must be back at its start state after kFpuReseedLoops outer loops");
+    CHECK_MESSAGE((std::isfinite(K.sink()) && K.sink() > 0.0f), "FpuKernel::sink() must be a finite positive number");
     FpuKernel A, B;
     A.run(7);
     B.run(3);
     B.run(4);
-    CHECK(memcmp(A.v, B.v, sizeof A.v) == 0 && A.loops == B.loops, "run() must carry its state between calls");
+    CHECK_MESSAGE((memcmp(A.v, B.v, sizeof A.v) == 0 && A.loops == B.loops),
+                  "run() must carry its state between calls");
 }
