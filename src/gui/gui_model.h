@@ -17,6 +17,13 @@
 
 namespace ddr5::gui {
 
+// Whether this process can get large pages at all. Read once: a process' privileges do not change while it runs.
+enum class LargePageSupport {
+    Available,   // the privilege is held; the allocation can still fail (not enough contiguous memory)
+    NoPrivilege, // "Lock pages in memory" is not held by this process
+    Unsupported  // the processor or Windows offers no large pages
+};
+
 // What the machine offers right now.
 struct SystemInfo {
     int cpus = 1;
@@ -455,21 +462,43 @@ inline UiView ui_view(const UiInput& in) {
     return v;
 }
 
-// The memory lines of the "Test status" box; "-" until the run has allocated its memory.
+// The memory lines of the "Test status" box; "-" until the run has allocated its memory. Large pages that cannot be had
+// say so, with the reason, before a run too.
 struct MemoryView {
     std::wstring tested = kNotKnown;
     std::wstring locked = kNotKnown;
     std::wstring largePages = kNotKnown;
 };
 
-inline MemoryView memory_view(u64 regionBytes, bool locked, bool largePages) {
+inline MemoryView memory_view(u64 regionBytes, bool locked, bool largePages,
+                              LargePageSupport support = LargePageSupport::Available) {
     MemoryView v;
+    if (support == LargePageSupport::NoPrivilege)
+        v.largePages = kNoPrivilege;
+    else if (support == LargePageSupport::Unsupported)
+        v.largePages = kNoLargePageSupport;
     if (!regionBytes)
         return v;
     v.tested = std::to_wstring(regionBytes >> 20) + L" MB";
     v.locked = locked ? kYes : kNo;
-    v.largePages = largePages ? kYes : kNo;
+    if (largePages)
+        v.largePages = kYes;
+    else if (support == LargePageSupport::Available)
+        v.largePages = kNoneObtained;
     return v;
+}
+
+// The text behind the large pages button: what is the case for this process, then how to change it.
+inline std::wstring large_pages_help(LargePageSupport support) {
+    switch (support) {
+    case LargePageSupport::NoPrivilege:
+        return std::wstring(kHelpNoPrivilege) + kHelpGetPrivilege;
+    case LargePageSupport::Unsupported:
+        return kHelpUnsupported;
+    case LargePageSupport::Available:
+        break;
+    }
+    return kHelpAvailable;
 }
 
 // Line ends as a Windows edit control and the clipboard want them.

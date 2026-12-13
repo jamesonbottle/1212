@@ -30,7 +30,7 @@ inline constexpr const wchar_t* kUnlockedRefused =
 // ---- tabs, groups and labels ----
 // An & in a caption marks its Alt+letter key (a label moves focus to the field after it). Each letter is used once
 // in the window: S (Start/Stop), M, R, B, E on the Testing page; C, G, T, F, U on the Advanced page; P, N, V, W on the
-// Limits page; O (Copy), L (Open log), D (Open log folder) on the Output page; Q (Force quit).
+// Limits page; O (Copy), L (Open log), D (Open log folder) on the Output page; Q (Force quit), H (Large pages help).
 inline constexpr const wchar_t* kTabTesting = L"Testing";
 inline constexpr const wchar_t* kTabAdvanced = L"Advanced";
 inline constexpr const wchar_t* kTabLimits = L"Limits";
@@ -62,6 +62,25 @@ inline constexpr const wchar_t* kLabelLargePages = L"Large pages:";
 inline constexpr const wchar_t* kNotKnown = L"-";
 inline constexpr const wchar_t* kYes = L"yes";
 inline constexpr const wchar_t* kNo = L"no";
+// Large pages, when there are none: the value carries the reason (it has to fit the value column).
+inline constexpr const wchar_t* kNoPrivilege = L"no: no privilege";
+inline constexpr const wchar_t* kNoLargePageSupport = L"no: not supported";
+inline constexpr const wchar_t* kNoneObtained = L"no: none obtained";
+inline constexpr const wchar_t* kLargePagesButton = L"Large pages &help...";
+inline constexpr const wchar_t* kHelpAvailable =
+    L"This program holds the \"Lock pages in memory\" privilege, so it asks for large pages at every run.\n\n"
+    L"If the status still says \"none obtained\", Windows had not enough contiguous free memory. Restart the computer "
+    L"and run the test before starting other programs.\n\nThe test works without large pages.";
+inline constexpr const wchar_t* kHelpNoPrivilege =
+    L"Large pages need the \"Lock pages in memory\" privilege, which this program does not hold now.\n\n";
+inline constexpr const wchar_t* kHelpGetPrivilege =
+    L"To get it:\n"
+    L"1. Run secpol.msc (Local Security Policy). Windows Home does not include it.\n"
+    L"2. Open Local Policies, User Rights Assignment, Lock pages in memory.\n"
+    L"3. Add your account, then sign out and in again.\n"
+    L"4. With an administrator account, start this program with \"Run as administrator\".\n\n"
+    L"The test works without large pages.";
+inline constexpr const wchar_t* kHelpUnsupported = L"This computer offers no large pages. The test works without them.";
 inline constexpr const wchar_t* kLabelDuration = L"Duration:";
 inline constexpr const wchar_t* kLabelPages = L"Pages verified:";
 inline constexpr const wchar_t* kLabelErrors = L"Error count:";
@@ -81,8 +100,8 @@ inline constexpr const wchar_t* kLabelMaxLog = L"Errors &written:";
 inline constexpr const wchar_t* kAdvancedHelp =
     L"CPU cache: Default follows each test; Bypass reads straight from DRAM (clflush every access); Cached uses "
     L"normal write-back traffic; Non-temporal uses streaming stores.\n\n"
-    L"RNG: data generator for hash tests.\n\nTest set: Quick runs a shorter subset.\n\nStress FPU adds an AVX load "
-    L"on every thread (more power draw).";
+    L"RNG: data generator for hash tests.\n\nTest set: Quick runs a shorter subset.\n\nStress FPU: an extra "
+    L"AVX load.";
 
 // Entries of the Advanced lists. The order is the order of the enums CacheMode, Rng and SuiteSet.
 inline constexpr const wchar_t* kCacheItems[] = {L"Default", L"Bypass (flush)", L"Cached", L"Non-temporal"};

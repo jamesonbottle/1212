@@ -1,6 +1,6 @@
 # Plan: rewrite the Windows GUI (plain Win32)
 
-Status: points 1, 2, 4-10 done; 3 and 11-15 open. Same format as `fix-list.md`: each point has a "done when" line.
+Status: points 1, 2, 4-11 done; 3 and 12-15 open. Same format as `fix-list.md`: each point has a "done when" line.
 GUI sources are in `src/gui/`.
 
 Why: `src/main_gui.cpp` (~700 lines) mixed layout, run control, logging and state in one global `App`, with the open
@@ -322,13 +322,23 @@ MSVC `/W4 /w44365 /WX` is the CI Windows job, and nothing was run on a real mach
 ## 11. Memory, privileges, large pages
 
 **Fix.**
-- [ ] Show whether the process has "Lock pages in memory" (`SeLockMemoryPrivilege`) and how to get it (link-style label
+- [x] Show whether the process has "Lock pages in memory" (`SeLockMemoryPrivilege`) and how to get it (link-style label
       opening a short help text). The engine already requests the privilege; the GUI only reports it.
-- [ ] No elevation request; manifest stays `asInvoker`; text explains large pages.
-- [ ] Warn before starting when the planned size exceeds free RAM (`sizing::plan`), with the number.
-- [ ] Free/total memory shown via 500 ms timer, set-only-if-changed.
+- [x] No elevation request; manifest stays `asInvoker`; text explains large pages.
+- [x] Warn before starting when the planned size exceeds free RAM (`sizing::plan`), with the number.
+- [x] Free/total memory shown via 500 ms timer, set-only-if-changed.
 
 **Done when.** A user without the privilege sees "large pages: no" and the reason before and after the run.
+
+**Status: done.** Linux `tools/check.sh` passes; the window was cross-built with mingw-w64 and tried under Wine (status
+line, help box, a 256 MB run). Not run on a real machine. Changes:
+- The window reads the process token once: "Large pages" shows "no: no privilege" or "no: not supported" before and
+  after a run; with the privilege, a run that got none shows "no: none obtained".
+- Advanced tab, Memory box: **Large pages help...** opens the reason and the steps to get the privilege. No elevation is
+  requested.
+- Free RAM: a typed size above what a run would be given was already refused with the most allowed (point 5), and the
+  automatic size is recomputed at Start; no second warning was added. The 500 ms memory display was already there.
+- Shortened the last line of the Advanced help text, which was cut off under Wine.
 
 ## 12. Accessibility and usability
 

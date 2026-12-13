@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- GUI: "Large pages" says why there are none, before a run too; new Large pages help button on the Advanced tab.
 - GUI: the log file moved from next to the exe to `%LOCALAPPDATA%\ddr5ramtest\ddr5ramtest.log` (falls back to the temp
   folder); the Output tab names it and has Open log and Open log folder buttons.
 - GUI: logoff and shutdown stop a running test and close the log; closing the window twice no longer force-quits.

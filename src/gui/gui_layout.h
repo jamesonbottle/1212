@@ -53,7 +53,8 @@ enum ControlId : int {
     ID_COPY,
     ID_LOGPATH, // the line that names the log file
     ID_OPENLOG,
-    ID_OPENLOGDIR
+    ID_OPENLOGDIR,
+    ID_LPHELP
 };
 
 namespace layout {
@@ -180,10 +181,11 @@ inline constexpr Control kControls[] = {
     combo(1, 2, ID_SET),
     group(1, 3, 1, kGroupExperimental),
     check(1, 3, ID_FPU, kCheckFpu),
-    group(1, 4, 2, kGroupMemory),
+    group(1, 4, 3, kGroupMemory),
     check(1, 4, ID_UNLOCKED, kCheckUnlocked),
     caution(1, 5, 0, kUnlockedWarning),
-    note(1, 6, kAdvancedHelp),
+    push_button(1, 6, ID_LPHELP, kLargePagesButton),
+    note(1, 7, kAdvancedHelp),
     // Limits page
     group(2, 0, 5, kGroupLimits),
     label(2, 0, kLabelLoops),

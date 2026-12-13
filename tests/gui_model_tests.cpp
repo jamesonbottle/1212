@@ -360,7 +360,7 @@ TEST_CASE("gui_model.run_state") {
 
     CHECK((memory_view(0, true, true).tested == kNotKnown));
     const MemoryView m = memory_view(3ull << 30, true, false);
-    CHECK((m.tested == L"3072 MB" && m.locked == kYes && m.largePages == kNo));
+    CHECK((m.tested == L"3072 MB" && m.locked == kYes && m.largePages == kNoneObtained));
 
     CHECK((to_crlf(L"a\nb\r\nc") == L"a\r\nb\r\nc"));
     ResultFields f;
@@ -370,4 +370,20 @@ TEST_CASE("gui_model.run_state") {
     CHECK((text.find(L"Finished\r\n") != std::wstring::npos));
     CHECK((text.find(L"3072 MB\r\n") != std::wstring::npos));
     CHECK((text.find(L"\r\n\r\nengine line\r\n") != std::wstring::npos));
+}
+
+// Large pages that cannot be had are reported with the reason, before a run and after it (point 11).
+TEST_CASE("gui_model.large_pages") {
+    using namespace ddr5::gui;
+    using S = LargePageSupport;
+    const u64 gb = 1ull << 30;
+    CHECK((memory_view(0, false, false, S::Available).largePages == kNotKnown));
+    CHECK((memory_view(0, false, false, S::NoPrivilege).largePages == kNoPrivilege));
+    CHECK((memory_view(gb, true, false, S::NoPrivilege).largePages == kNoPrivilege));
+    CHECK((memory_view(0, false, false, S::Unsupported).largePages == kNoLargePageSupport));
+    CHECK((memory_view(gb, true, false, S::Available).largePages == kNoneObtained));
+    CHECK((memory_view(gb, true, true, S::Available).largePages == kYes));
+    CHECK((large_pages_help(S::NoPrivilege).find(L"secpol.msc") != std::wstring::npos));
+    CHECK((large_pages_help(S::Available).find(L"secpol.msc") == std::wstring::npos));
+    CHECK((large_pages_help(S::Unsupported) == kHelpUnsupported));
 }

@@ -67,6 +67,31 @@ LogPaths log_paths() {
     return make_log_paths(env_value(L"LOCALAPPDATA"), n && n <= MAX_PATH ? std::wstring(tp, n) : std::wstring());
 }
 
+// Whether the process token holds "Lock pages in memory" (enabled or not: the engine enables it when it allocates).
+// The GUI only reports it; it asks for no elevation.
+LargePageSupport query_large_page_support() {
+    if (GetLargePageMinimum() == 0)
+        return LargePageSupport::Unsupported;
+    LUID wanted{};
+    HANDLE raw = nullptr;
+    if (!LookupPrivilegeValueW(nullptr, L"SeLockMemoryPrivilege", &wanted) ||
+        !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw))
+        return LargePageSupport::NoPrivilege;
+    const std::unique_ptr<void, decltype(&CloseHandle)> token(raw, &CloseHandle);
+    DWORD size = 0;
+    GetTokenInformation(raw, TokenPrivileges, nullptr, 0, &size); // fails, and says how much room it needs
+    std::vector<DWORD> buffer(size / sizeof(DWORD) + 1);          // DWORD: the alignment TOKEN_PRIVILEGES needs
+    if (!size || !GetTokenInformation(raw, TokenPrivileges, buffer.data(), size, &size))
+        return LargePageSupport::NoPrivilege;
+    const auto* held = reinterpret_cast<const TOKEN_PRIVILEGES*>(buffer.data());
+    for (DWORD i = 0; i < held->PrivilegeCount; ++i) {
+        const LUID& id = held->Privileges[i].Luid;
+        if (id.LowPart == wanted.LowPart && id.HighPart == wanted.HighPart)
+            return LargePageSupport::Available;
+    }
+    return LargePageSupport::NoPrivilege;
+}
+
 SystemInfo query_system() {
     MEMORYSTATUSEX m{};
     m.dwLength = sizeof m;
@@ -155,6 +180,7 @@ struct MainWindow::Impl {
     bool mbAuto = true, setting = true;
     std::unordered_map<HWND, std::wstring> shown; // last text per control, to avoid flicker
     u64 totalMB = 0;
+    LargePageSupport largePageSupport = LargePageSupport::Available; // read once in build_ui
 
     HWND item(int id) const { return GetDlgItem(wnd, id); }
 
@@ -610,7 +636,7 @@ struct MainWindow::Impl {
 
     // Memory, time, pages and errors of the current or last run.
     void show_run_values(const Run::Status& st) {
-        const MemoryView mem = memory_view(st.regionBytes, st.locked, st.largePages);
+        const MemoryView mem = memory_view(st.regionBytes, st.locked, st.largePages, largePageSupport);
         set_text(hTested, mem.tested);
         set_text(hLocked, mem.locked);
         set_text(hLargePages, mem.largePages);
@@ -763,6 +789,7 @@ struct MainWindow::Impl {
 
     bool build_ui() {
         highContrast = query_high_contrast();
+        largePageSupport = query_large_page_support();
         dpi = window_dpi(wnd); // the DPI of the monitor the window was created on (per-monitor v2)
         font = make_font(ownedFont, false);
         fontBig = make_font(ownedBigFont, true);
@@ -962,6 +989,8 @@ struct MainWindow::Impl {
                 open_log_file();
             if (LOWORD(wp) == ID_OPENLOGDIR && HIWORD(wp) == BN_CLICKED)
                 open_log_folder();
+            if (LOWORD(wp) == ID_LPHELP && HIWORD(wp) == BN_CLICKED)
+                MessageBoxW(h, large_pages_help(largePageSupport).c_str(), kAppTitle, MB_OK | MB_ICONINFORMATION);
             return 0;
         case kRunDone: {
             const std::unique_ptr<RunDone> done(reinterpret_cast<RunDone*>(lp));
