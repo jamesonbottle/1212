@@ -144,9 +144,13 @@ bool GuiRun::start(const Settings& s, const LogPaths& paths, DoneFn onDone, std:
                     try {
                         done->exitCode = run_suite(s, *r);
                     } catch (const std::exception& e) {
-                        write_log(std::string("internal error: ") + e.what() + "\n");
+                        try { // no memory for the text or the log failing must not end the process either
+                            write_log(std::string("internal error: ") + e.what() + "\n");
+                        } catch (...) {}
                     } catch (...) {
-                        write_log("internal error: unknown exception\n");
+                        try {
+                            write_log("internal error: unknown exception\n");
+                        } catch (...) {}
                     }
                     try {
                         std::lock_guard<std::mutex> o(outMu_);

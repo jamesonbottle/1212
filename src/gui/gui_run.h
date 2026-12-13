@@ -61,7 +61,8 @@ class GuiRun {
     // where the process may be ended as soon as the window has answered: everywhere else the UI never waits.
     bool wait_ended(std::chrono::milliseconds limit) const;
 
-    // Adds a line of the front-end's own to the log and the output text.
+    // Adds a line of the front-end's own to the log and the output text. It takes the file lock and writes to the disk,
+    // so it waits if an engine thread is writing: the UI thread calls it only at the end of the Windows session.
     void note(const std::string& line) { write_log(line + "\n"); }
 
     // UI thread, after the run reported its end: joins the worker and closes the log.

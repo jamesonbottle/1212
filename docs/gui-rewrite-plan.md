@@ -276,7 +276,8 @@ log and no orphan process.
 **Status: done.** Linux `tools/check.sh` passes; logoff tried under Wine (`wineboot --end-session` during a run: summary
 in the log, process gone). Not tried on a real machine. Changes:
 - `WM_ENDSESSION`: notes it in the log, requests the stop, waits up to 4 s for `run_suite` to return
-  (`GuiRun::wait_ended`, the one place the UI thread waits), closes the log. `WM_QUERYENDSESSION` is left to
+  (`GuiRun::wait_ended`), closes the log. These are the only places the UI thread waits: `wait_ended`, and the log note
+  just before it (`GuiRun::note` takes the file lock, so it waits if the engine is writing). `WM_QUERYENDSESSION` is left to
   `DefWindowProc`, so a shutdown that is cancelled does not stop the test.
 - `ShutdownBlockReasonCreate` while a run is active, destroyed when it ends.
 - `StopGate`: closing again while stopping now offers Force quit at once and never ends the process (before: a second
