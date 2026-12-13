@@ -19,12 +19,13 @@ Settings small_run() {
     return s;
 }
 
-// How many runs the cycle test makes. A run costs about a quarter of a second (the engine's monitor loop), so the
-// everyday number is small; DDR5_GUI_CYCLES=100 is the full check.
+// How many runs the cycle test makes: 100, as point 8 of docs/gui-rewrite-plan.md asks. A run costs about a quarter of
+// a second (the engine's monitor loop), so this takes about 25 s; DDR5_GUI_CYCLES=n overrides it (a few for a quick
+// try).
 int cycle_count() {
     const char* env = std::getenv("DDR5_GUI_CYCLES");
     const int n = env ? std::atoi(env) : 0;
-    return n > 0 ? n : 10;
+    return n > 0 ? n : 100;
 }
 
 } // namespace

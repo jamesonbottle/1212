@@ -246,8 +246,8 @@ visible.
 
 **Done when.** 100 consecutive start/stop cycles in a debug build show no leak and no deadlock.
 
-**Status: done.** `gui_run.start_stop_cycles` with `DDR5_GUI_CYCLES=100` is clean under ASan+UBSan with leak detection and
-under TSan on Linux (10 cycles by default: each costs 250 ms of the engine's monitor loop). Eight start/stop cycles in
+**Status: done.** `gui_run.start_stop_cycles` (100 cycles by default; `DDR5_GUI_CYCLES=n` changes it; each costs 250 ms of
+the engine's monitor loop) is clean under ASan+UBSan with leak detection and under TSan on Linux. Eight start/stop cycles in
 the window under Wine. No Windows debug-CRT leak check yet (point 14). Changes:
 - The worker posts a `RunDone` (exit code, last engine line) that the UI thread owns. It is allocated before the thread
   starts. If the post fails the result is kept and `WM_TIMER` picks it up; a result still queued at `WM_DESTROY` is freed.
