@@ -317,7 +317,16 @@ section_4() {
     for d in $STOPAT; do
       rm -f "$OUT/stp.log"
       "$OUT/cli" -mb 128 -t 2 --no-large-pages --test-seconds 20 -f "$1" --log "$OUT/stp.log" > "$OUT/stp.out" 2>&1 < /dev/null &
-      p=$!; sleep "$d"
+      p=$!
+      # A background job of a script starts with SIGINT ignored, and the CLI only installs its handler just before the
+      # run starts (main_cli.cpp), so a Ctrl-C sent earlier is dropped: under a sanitizer the start takes longer than
+      # 0.1 s. The CLI flushes each line it prints and prints the first one after the handler is installed.
+      i=0
+      while [ ! -s "$OUT/stp.out" ] && kill -0 $p 2>/dev/null && [ $i -lt $((STOPWAIT * 40)) ]; do
+        i=$((i + 1))
+        sleep 0.05
+      done
+      sleep "$d"
       hit=1; kill -INT $p 2>/dev/null || hit=0
       i=0
       while kill -0 $p 2>/dev/null; do
